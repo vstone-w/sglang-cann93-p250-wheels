@@ -9,7 +9,7 @@ import sys
 
 WHEELS = Path(__file__).resolve().parent / "wheels"
 PROFILES = (28, 32)
-COMMON = ("deep_select", "tile_kernels", "orjson")
+COMMON = ("deep_select", "tile_kernels")
 PER_DEVICE = ("flash_mla", "deep_gemm")
 
 

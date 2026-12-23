@@ -37,7 +37,9 @@ class InstallTests(unittest.TestCase):
         for n in install.PROFILES:
             items = install.select_wheels(install.WHEELS, n)
             selected[n] = {f.name.split("-")[0]: (f, sha) for f, sha in items}
-            self.assertEqual(len(items), 5)
+            self.assertEqual(
+                set(selected[n]), {"deep_select", "tile_kernels", "flash_mla", "deep_gemm"}
+            )
             for name in install.PER_DEVICE:
                 self.assertEqual(selected[n][name][0].parent.name, f"aic{n}")
             for name in install.COMMON:
@@ -51,8 +53,8 @@ class InstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             digest = hashlib.sha256(b"original").hexdigest()
-            (root / "SHA256SUMS").write_text(digest + "  orjson-1.whl\n")
-            (root / "orjson-1.whl").write_bytes(b"altered")
+            (root / "SHA256SUMS").write_text(digest + "  tile_kernels-1.whl\n")
+            (root / "tile_kernels-1.whl").write_bytes(b"altered")
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 install.select_wheels(root, 32)
 
@@ -67,7 +69,7 @@ class InstallTests(unittest.TestCase):
                 self.assertTrue({"--no-index", "--no-deps", "--require-hashes",
                                  "--force-reinstall"}.issubset(cmd))
                 urls = [x for x in cmd if x.startswith("file:")]
-                self.assertEqual(len(urls), 5)
+                self.assertEqual(len(urls), 4)
                 self.assertTrue(all("#sha256=" in u for u in urls))
                 self.assertEqual(sum(f"/aic{n}/" in u for u in urls), 2)
                 self.assertTrue(all(f"/aic{60-n}/" not in u for u in urls))

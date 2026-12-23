@@ -14,11 +14,11 @@ bash install.sh
 
 脚本读取每张可见 NPU 的 `torch.npu.get_device_properties(i).cube_core_num`。所有卡均为 28 核时选择 `aic28`，均为 32 核时选择 `aic32`。设备不可见、核数不支持或混用不同规格时，脚本会在安装前退出。混合机型可先用 `ASCEND_RT_VISIBLE_DEVICES` 选择同规格的卡，并为每种规格准备独立 Python 环境。
 
-每次安装 5 个包，先按 [SHA256SUMS](wheels/SHA256SUMS) 校验。pip 使用本地 wheel，关闭索引和依赖解析。两个 FlashMLA 文件的版本号、文件名相同，内容不同，因此默认强制重装选中的 5 个包。不会安装或升级 PyTorch、torch_npu、CANN 和 SGLang。
+脚本按 [SHA256SUMS](wheels/SHA256SUMS) 校验选中的 4 个算子包。两个 FlashMLA 文件的版本号、文件名相同，内容不同，因此默认强制重装这 4 个包。pip 只读取本地 wheel，关闭索引和依赖解析。SGLang 分支所需的其他 Python 依赖由运行环境提供。
 
 | 选择条件 | 包 |
 | --- | --- |
-| 通用 | DeepSelect 1.1.0+e90f113.20261222.63804、TileKernels 2.2.0、orjson 3.11.4 |
+| 通用 | DeepSelect 1.1.0+e90f113.20261222.63804、TileKernels 2.2.0 |
 | [28 核](wheels/aic28) | FlashMLA 1.0.0+98cea92、DeepGEMM 0.1.6+aic28.1b1409a |
 | [32 核](wheels/aic32) | FlashMLA 1.0.0+98cea92、DeepGEMM 0.1.6+aic32.fd5d22d |
 
