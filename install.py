@@ -1,0 +1,119 @@
+"""Install the matching offline CANN wheel bundle from this checkout."""
+import argparse
+import hashlib
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+
+WHEELS = Path(__file__).resolve().parent / "wheels"
+PROFILES = (28, 32)
+COMMON = ("deep_select", "tile_kernels", "orjson")
+PER_DEVICE = ("flash_mla", "deep_gemm")
+
+
+def detect_cores(npu):
+    count = npu.device_count()
+    if count < 1:
+        raise RuntimeError("未发现可见 NPU，请检查容器设备映射、驱动和 CANN 环境。")
+    cores = []
+    for i in range(count):
+        props = npu.get_device_properties(i)
+        value = getattr(props, "cube_core_num", None)
+        if value not in PROFILES:
+            raise RuntimeError(f"可见设备 {i} 的 cube_core_num={value!r}，仅支持 28 或 32。")
+        cores.append(int(value))
+    if len(set(cores)) != 1:
+        raise RuntimeError(
+            f"可见设备的 Cube 核数不一致 {cores}。请用 ASCEND_RT_VISIBLE_DEVICES "
+            "选择同一规格的设备，并分别安装到独立环境。"
+        )
+    print(f"检测到 {count} 张可见 NPU，每张 {cores[0]} 个 Cube 核。")
+    return cores[0]
+
+
+def current_machine():
+    if (sys.platform != "linux" or platform.machine().lower() not in ("arm64", "aarch64")
+            or sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12)):
+        raise RuntimeError("需要 Linux AArch64 和 CPython 3.12。请在目标 Ascend 容器中执行。")
+    import torch
+    import torch_npu  # Registers torch.npu.
+
+    print(f"Python {sys.executable} / torch {torch.__version__} / torch_npu {torch_npu.__version__}")
+    return detect_cores(torch.npu)
+
+
+def select_wheels(root, cores):
+    """Accept exactly the expected distributions, all pinned by the manifest."""
+    if cores not in PROFILES:
+        raise ValueError("仅支持 28 核和 32 核。")
+    profile = f"aic{cores}"
+    expected = {**dict.fromkeys(COMMON, "."), **dict.fromkeys(PER_DEVICE, profile)}
+    selected = {}
+    for line in (root / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+        digest, name = line.split(maxsplit=1)
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not re.fullmatch(
+            r"(?:aic(?:28|32)/)?[a-zA-Z0-9_+.-]+\.whl", name
+        ):
+            raise ValueError("校验清单格式错误。")
+        rel = Path(name)
+        parent = str(rel.parent)
+        if parent not in (".", profile):
+            continue
+        dist = rel.name.split("-", 1)[0]
+        if expected.get(dist) != parent or dist in selected:
+            raise ValueError(f"清单包含错误或重复的包 {name}")
+        path = root / rel
+        with path.open("rb") as f:
+            if hashlib.file_digest(f, "sha256").hexdigest() != digest:
+                raise ValueError(f"SHA-256 校验失败 {name}")
+        selected[dist] = (path, digest)
+    missing = expected.keys() - selected.keys()
+    if missing:
+        raise ValueError(f"清单缺少 {', '.join(sorted(missing))}")
+    return [selected[k] for k in expected]
+
+
+def pip_command(files, target=None):
+    cmd = [sys.executable, "-m", "pip", "--isolated", "install", "--no-index",
+           "--no-deps", "--no-cache-dir", "--disable-pip-version-check",
+           "--only-binary=:all:", "--force-reinstall", "--require-hashes"]
+    if target:
+        cmd += ["--target", str(target)]
+    # AIC28 and AIC32 FlashMLA have the same version and filename.
+    return cmd + [f"{path.as_uri()}#sha256={digest}" for path, digest in files]
+
+
+def main():
+    parser = argparse.ArgumentParser(description="自动选择当前 Ascend 设备的离线 wheel")
+    parser.add_argument("--dry-run", action="store_true", help="校验并列出选定文件，不安装")
+    parser.add_argument("--cores", choices=PROFILES, type=int, help="仅供 --dry-run 离线预览")
+    parser.add_argument("--target", type=Path, help="可选的空目录，避免改动当前 Python 环境")
+    args = parser.parse_args()
+    if args.cores and not args.dry_run:
+        parser.error("--cores 仅用于 --dry-run。实际安装将自动检测。")
+    cores = args.cores or current_machine()
+    files = select_wheels(WHEELS, cores)
+    print(f"AIC{cores} 选中 {len(files)} 个包，SHA-256 全部通过。")
+    for path, _ in files:
+        print("  ", path.relative_to(WHEELS))
+    if args.dry_run:
+        return
+    target = args.target.resolve() if args.target else None
+    if target and target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise RuntimeError("--target 请指定空目录或新目录。")
+    sys.stdout.flush()
+    subprocess.run(pip_command(files, target), check=True)
+    print(f"AIC{cores} 安装完成，目标为 {target or sys.executable}。")
+    if target:
+        print("请把该目录放在服务进程 PYTHONPATH 的最前面。")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as e:
+        sys.exit(e.returncode)
+    except (OSError, ImportError, RuntimeError, AttributeError, ValueError) as e:
+        sys.exit(f"安装中止，{e}")
