@@ -1,5 +1,33 @@
 # SGLang 昇腾离线 wheel
 
+## [1224 版 · 28/32 核通用 wheel](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224)
+
+使用 `1224` 分支可在 28 核和 32 核设备安装同一组文件。FlashMLA 和 DeepGEMM 根据当前设备自动调度。[完整环境与依赖](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/1224/README.md) · [单算子验证记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/1224/VALIDATION.md)
+
+```bash
+git clone --depth 1 --branch 1224 https://github.com/vstone-w/sglang-cann93-p250-wheels.git
+cd sglang-cann93-p250-wheels
+bash install.sh
+```
+
+| 项目 | `1224` 配套版本 |
+| --- | --- |
+| 镜像 | `swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.3.0.P250-950-20261223` |
+| 平台 | Ascend 950，CANN `9.3.0.P250`，Linux AArch64，CPython `3.12.16` |
+| PyTorch | `torch 2.13.0+cpu`，`torch_npu 2.13.0.post1+dev20261216` |
+| C++ | C++20，G++ `13.4.0`，Bisheng Clang `15.0.5`，`_GLIBCXX_USE_CXX11_ABI=1` |
+| Triton | `triton 3.6.0`，`triton_ascend 3.6.0.post3`，`tilelang 0.1.15` |
+| 源码 | FlashMLA [`d19c68a096`](https://github.com/vstone-w/FlashMLA/commit/d19c68a0968f0588c8b4740d3c3ae7edfd20a934)，DeepGEMM-Ascend [`e58ce71a5e`](https://github.com/vstone-w/DeepGEMM-Ascend/commit/e58ce71a5ef11345d2b57fc756f2f8aa60371284) |
+| 依赖 | DeepJIT [`18fe520b04`](https://github.com/deepseek-ai/DeepJIT/commit/18fe520b0473fc45d32d2f0e86923da707de19ab)，magic_enum [`b233b96e49`](https://github.com/Neargye/magic_enum/commit/b233b96e49d371bad00300f59b5ba581100b8745)，DeepSelect [`e90f113014`](https://github.com/deepseek-ai/DeepSelect/commit/e90f113014a2b8ad49082ecc4829c4511b1e9c13)，TileKernels 2.2.0 对照 [`370fc7fcc0`](https://github.com/deepseek-ai/TileKernels/commit/370fc7fcc09a6f7ea04679ee65c9a9f3b50f4a18) |
+| 框架参考 | randgun/sglang `dsv41-perf-1202` [`fd5cd0a24d`](https://github.com/randgun/sglang/commit/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769)，`sgl_kernel_npu 2026.11.0.post4` |
+| 验证范围 | 28 核单卡 20 个精度用例和 1 个 MegaMoE 模式一致性用例通过，32 核离线编译与调度检查。尚未验证 32 核实卡和整机服务 |
+
+---
+
+## main 分支的分核版本
+
+以下安装步骤和补丁仅适用于 `main` 分支。
+
 适用于 Ascend 950、Linux AArch64、CPython 3.12 和 CANN 9.3.0.P250。构建环境为 20261223 版镜像，使用 PyTorch 2.13.0 和 torch_npu 2.13.0.post1+dev20261216。容器需已有对应的 PyTorch、torch_npu、TileLang 和 SGLang 运行环境。
 
 ## 安装
