@@ -21,11 +21,11 @@ bash install.sh
 | 依赖 | DeepJIT [`18fe520b04`](https://github.com/deepseek-ai/DeepJIT/commit/18fe520b0473fc45d32d2f0e86923da707de19ab)，magic_enum [`b233b96e49`](https://github.com/Neargye/magic_enum/commit/b233b96e49d371bad00300f59b5ba581100b8745)，DeepSelect [`e90f113014`](https://github.com/deepseek-ai/DeepSelect/commit/e90f113014a2b8ad49082ecc4829c4511b1e9c13)，TileKernels 2.2.0 对照 [`370fc7fcc0`](https://github.com/deepseek-ai/TileKernels/commit/370fc7fcc09a6f7ea04679ee65c9a9f3b50f4a18) |
 | 框架参考 | randgun/sglang `dsv41-perf-1202` [`fd5cd0a24d`](https://github.com/randgun/sglang/commit/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769)，`sgl_kernel_npu 2026.11.0.post4` |
 | 完整包 | `sgl-deepgemm-ascend 0.1.6+sgl.c9e670fb7ff9.torch2.13.0.full`，导入名 `deep_gemm` |
-| 上游与构建 | [DeepGEMM #65 `a86a44c`](https://github.com/baimangmang3/DeepGEMM-Ascend-public/commit/a86a44ca72e266bc5b4ad2605da2b48f22d038b8)、[sgl-kernel-npu #1283 `19614cb`](https://github.com/sgl-project/sgl-kernel-npu/commit/19614cb2e01f0eed4bb78f1ead7aa442c267e07d) |
+| 上游与构建 | [DeepGEMM #65 `a86a44c`](https://github.com/baimangmang3/DeepGEMM-Ascend-public/pull/65)、[sgl-kernel-npu #1283 `d8c01f0`](https://github.com/sgl-project/sgl-kernel-npu/blob/d8c01f099439b327ccf9fd8291f040ef0831d267/.github/workflows/build_and_release.yml#L128-L136) |
 | DeepGEMM 融合算子 | MegaMoE 共享专家融合（支持可选后置加权）、MegaGate、MegaMHC、V4.1 QKV LoRA 和 WV/O 投影。实际调用取决于框架配置。 |
 | 验证范围 | 28 核八卡 DSpark 服务通过两条 curl 检查。32 核实卡通过 29 项单卡检查。EP8 共享专家建链未完成，未启动 32 核模型服务。 |
 
-**复现 [sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283)** 时，可单独下载 [aarch64 和 x86_64 预览包](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224/archive/deepgemm-1283)（`a86a44c`）。两版都支持 MegaMoE 共享专家融合。需要在 28 核设备上运行 MegaMHC 或 V4.1 融合投影时，请使用上方 `1224` 的 AArch64 默认包（`c9e670f`）。
+**只安装 DeepGEMM** 时，按 `uname -m` 选择 [aarch64 或 x86_64 独立 wheel](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224/archive/deepgemm-1283)。两者与上方整套依赖使用同一份源码 `c9e670f`。x86_64 已通过 QEMU 导入检查，尚未验证实机计算。
 
 旧版 `deep-gemm` 和新包共享导入名。升级时请在干净环境中安装，或用 `bash install.sh --target "$PWD/site-1224"` 并将新目录放到 `PYTHONPATH` 最前面。
 
