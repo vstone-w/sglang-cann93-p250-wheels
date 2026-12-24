@@ -22,7 +22,7 @@ bash install.sh
 | 框架参考 | randgun/sglang `dsv41-perf-1202` [`fd5cd0a24d`](https://github.com/randgun/sglang/commit/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769)，`sgl_kernel_npu 2026.11.0.post4` |
 | 完整包 | `sgl-deepgemm-ascend 0.1.6+sgl.c9e670fb7ff9.torch2.13.0.full`，导入名 `deep_gemm` |
 | 上游与构建 | [DeepGEMM #65 `a86a44c`](https://github.com/baimangmang3/DeepGEMM-Ascend-public/commit/a86a44ca72e266bc5b4ad2605da2b48f22d038b8)、[sgl-kernel-npu #1283 `19614cb`](https://github.com/sgl-project/sgl-kernel-npu/commit/19614cb2e01f0eed4bb78f1ead7aa442c267e07d) |
-| 验证范围 | 28 核八卡 DSpark 服务通过两条 curl 检查，32 核通过离线编译与链接。 |
+| 验证范围 | 28 核八卡 DSpark 服务通过两条 curl 检查。32 核实卡通过 29 项单卡检查。EP8 共享专家建链未完成，未启动 32 核模型服务。 |
 
 旧版 `deep-gemm` 和新包共享导入名。升级时请在干净环境中安装，或用 `bash install.sh --target "$PWD/site-1224"` 并将新目录放到 `PYTHONPATH` 最前面。
 
