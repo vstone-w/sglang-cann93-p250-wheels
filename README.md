@@ -19,8 +19,27 @@ bash install.sh
 | 选择条件 | 包 |
 | --- | --- |
 | 通用 | DeepSelect 1.1.0+e90f113.20261222.63804、TileKernels 2.2.0 |
-| [28 核](wheels/aic28) | FlashMLA 1.0.0+98cea92、DeepGEMM 0.1.6+aic28.1b1409a |
+| [28 核](wheels/aic28) | FlashMLA 1.0.0+98cea92、DeepGEMM 0.1.6+aic28.1b1409a.mhc1 |
 | [32 核](wheels/aic32) | FlashMLA 1.0.0+98cea92、DeepGEMM 0.1.6+aic32.fd5d22d |
+
+## 在 28 核设备启用 MegaMHC
+
+**验证状态**　新版已通过 39 组单卡精度检查和上游 API、图回放、多流测试。使用新版的 8 卡服务尚未完成 curl 验证和性能对比。
+
+安装脚本只安装算子。原版 [dsv41-perf-1202](https://github.com/randgun/sglang/tree/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769) 的 SGLang 代码只为 32 核调度 MegaMHC。在 28 核设备使用该提交时，需要给实际运行的 SGLang 源码应用一次[调度补丁](patches/sglang-aic28.patch)。在本仓库根目录执行以下命令，将变量改为本机路径。
+
+```bash
+SGLANG_DIR=/path/to/sglang
+git -C "$SGLANG_DIR" apply --check "$PWD/patches/sglang-aic28.patch" &&
+git -C "$SGLANG_DIR" apply "$PWD/patches/sglang-aic28.patch"
+export PYTHONPATH="$SGLANG_DIR/python${PYTHONPATH:+:$PYTHONPATH}"
+export TORCH_USE_RTLD_GLOBAL=1
+export SGLANG_NPU_MEGA_MHC_AIC28=1
+```
+
+在同一终端启动服务，日志中的 `MegaMHC: dispatched on NPU` 表示融合调用已经返回。调度补丁检查 28 核能力标记，旧 wheel 会保留原路径。将 `SGLANG_NPU_MEGA_MHC_AIC28=0` 后重启即可关闭 28 核融合。32 核调度条件、DSpark 草稿模型开关保持原样。
+
+详见[源码、精度结果与性能复测方法](MEGAMHC.md)。
 
 ## 预览与隔离安装
 
@@ -49,4 +68,4 @@ python3 -m unittest discover -s tests -v
 - 这批 wheel 用于 SGLang 的 DeepSeek V4.1 运行环境。若已有脚本将旧版 `deep_gemm` 所在目录放在 `PYTHONPATH` 前面，请先调整导入顺序。
 - 对应镜像中加载 `sgl_kernel_npu` 前，在**服务启动终端**执行 `export TORCH_USE_RTLD_GLOBAL=1`。使用 [dsv41-perf-1202 的 fd5cd0a2](https://github.com/randgun/sglang/tree/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769) 和 A5 FlashMLA 预填充时，启动参数带上 `--enable-encoder-swa-bounded-replay`。
 - 两个 DeepGEMM 构建均适配了 P250 的 `aclnnGemmSyrkGetWorkspaceSize` 接口。28 核构建将运行时核数上限和调度参数设为 28，保留 32 核专用算子的检查。其低延迟 MegaMoE 路径默认使用 20 核。
-- 两套包已在构建环境完成离线安装、模型和算子导入、主机端核数逻辑及毕昇头文件编译检查。未用重编译后的两个 DeepGEMM wheel 验证端到端推理。
+- 28 核 MegaMHC 的调度补丁只适用于上面列出的 SGLang 提交。32 核 wheel 本次未改动。

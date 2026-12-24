@@ -1,0 +1,61 @@
+diff --git a/python/sglang/srt/environ.py b/python/sglang/srt/environ.py
+--- a/python/sglang/srt/environ.py
++++ b/python/sglang/srt/environ.py
+@@ -2293,6 +2293,8 @@
+     # flydsl_mega_mhc (ROCm/aiter#6179). Off by default.
+     SGLANG_OPT_DSV41_MEGA_MHC_PREFILL = EnvBool(False)
+     SGLANG_NPU_DSPARK_MEGA_MHC = EnvBool(False)
++    # Only an AIC28 build advertising the new MegaMHC layout can opt in.
++    SGLANG_NPU_MEGA_MHC_AIC28 = EnvBool(True)
+     # Scheduler-side staging of shared host-table rows on GPUs without ATS
+     # (engram_staging.py); pays off for large prefill batches.
+     SGLANG_OPT_DSV41_ENGRAM_HOST_STAGING = EnvBool(False)
+diff --git a/python/sglang/srt/models/deepseek_v4_mhc.py b/python/sglang/srt/models/deepseek_v4_mhc.py
+--- a/python/sglang/srt/models/deepseek_v4_mhc.py
++++ b/python/sglang/srt/models/deepseek_v4_mhc.py
+@@ -22,8 +22,9 @@
+ 
+ from __future__ import annotations
+ 
++import logging
+ import os
+-from functools import partial
++from functools import lru_cache, partial
+ from typing import Any, Callable, NamedTuple, Optional, Tuple, TypeAlias, Union
+ 
+ import msgspec
+@@ -935,6 +936,11 @@
+     return coefficients
+ 
+ 
++@lru_cache(maxsize=2)
++def _log_npu_mega_mhc(extend: bool) -> None:
++    logging.getLogger(__name__).info("MegaMHC: dispatched on NPU, extend=%s", extend)
++
++
+ def _can_use_mega_mhc(cfg: HcConfig) -> bool:
+     """Single-pass Mega-mHC boundary.
+ 
+@@ -953,7 +959,12 @@
+         try:
+             import deep_gemm
+ 
+-            return deep_gemm.get_num_sms() == 32
++            cores = deep_gemm.get_num_sms()
++            return cores == 32 or (
++                cores == 28
++                and getattr(deep_gemm, "MEGA_MHC_NUM_SMS", None) == 28
++                and envs.SGLANG_NPU_MEGA_MHC_AIC28.get()
++            )
+         except Exception:
+             return False
+     if not envs.SGLANG_OPT_DSV41_MEGA_MHC_PREFILL.get():
+@@ -1079,6 +1090,8 @@
+             y_routed_sf=routed_sf,
+             moe_input=None if moe_input is None else moe_input.views(),
+         )
++        if _is_npu:
++            _log_npu_mega_mhc(next.extend)
+         if handoff is not None:
+             # The pair is delivered on the rows tensor, not through HcQuantized:
+             # this is a DeepGEMM layout, and an NPU linear that never asked for

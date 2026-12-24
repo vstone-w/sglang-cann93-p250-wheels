@@ -1,0 +1,175 @@
+diff --git a/csrc/apis/aclnn.hpp b/csrc/apis/aclnn.hpp
+--- a/csrc/apis/aclnn.hpp
++++ b/csrc/apis/aclnn.hpp
+@@ -288,7 +288,7 @@
+     uint64_t ws_size = 0;
+     aclOpExecutor* executor = nullptr;
+     DJ_ACL_CHECK(aclnnGemmSyrkGetWorkspaceSize(
+-        t_a, t_d, nullptr, zero, false, "full", &ws_size, &executor
++        t_a, t_d, nullptr, zero, false, "full", int8_t{0}, &ws_size, &executor
+     ));
+ 
+     void* ws_ptr = nullptr;
+diff --git a/csrc/apis/mega_mhc.hpp b/csrc/apis/mega_mhc.hpp
+--- a/csrc/apis/mega_mhc.hpp
++++ b/csrc/apis/mega_mhc.hpp
+@@ -66,7 +66,7 @@
+  * All other tensors must be contiguous. All tensors must share one NPU device,
+  * or all be meta tensors in dry-run, which compiles without loading or launching.
+  * H must be a positive multiple of 1024 and fit the kernel UB layout; T must fit in int32.
+- * Nonempty execution requires 32 AI cores; T == 0 returns after validation.
++ * Nonempty execution requires 28 AI cores; T == 0 returns after validation.
+  */
+ static void mega_mhc(const torch::Tensor& x,
+                      const torch::Tensor& residual,
+diff --git a/csrc/jit/jit.hpp b/csrc/jit/jit.hpp
+--- a/csrc/jit/jit.hpp
++++ b/csrc/jit/jit.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <algorithm>
+ #include <array>
+ #include <cstring>
+ #include <filesystem>
+@@ -20,6 +21,7 @@
+ inline deep_jit::LazyInit<AscendJIT> jit(nullptr);
+ 
+ class Runtime {
++    static int usable_sms() { return std::min(28, jit->device.get_num_sms()); }
+     int num_sms = 0;
+     int arch = 0;
+     bool dry_run = false;
+@@ -36,11 +38,11 @@
+     }
+ 
+     int get_num_sms() const {
+-        return num_sms == 0 ? jit->device.get_num_sms() : num_sms;
++        return num_sms == 0 ? usable_sms() : num_sms;
+     }
+ 
+     void set_num_sms(const int& n) {
+-        DJ_HOST_ASSERT(n > 0 and n <= jit->device.get_num_sms());
++        DJ_HOST_ASSERT(n > 0 and n <= usable_sms());
+         num_sms = n;
+     }
+ 
+diff --git a/csrc/jit_kernels/heuristics.hpp b/csrc/jit_kernels/heuristics.hpp
+--- a/csrc/jit_kernels/heuristics.hpp
++++ b/csrc/jit_kernels/heuristics.hpp
+@@ -64,7 +64,7 @@
+         .ub_bank_bytes=32,
+         .l1_bank_bytes=32,
+         .num_pipe_events=kNumPipeEvents, .num_intra_block_events=16,
+-        .num_ai_cores=32,
++        .num_ai_cores=28,
+         .l2_size_bytes=128 * 1024 * 1024,
+         .l2_sector_bytes=kL2SectorBytes, .sf_elements_per_pair=64, .fractal_row_bytes=32,
+     };
+diff --git a/csrc/jit_kernels/mega_mhc.hpp b/csrc/jit_kernels/mega_mhc.hpp
+--- a/csrc/jit_kernels/mega_mhc.hpp
++++ b/csrc/jit_kernels/mega_mhc.hpp
+@@ -65,6 +65,7 @@
+     const auto shape_h = x.size(1);
+     const bool is_sf_row_major = y_sf.has_value() && y_sf->stride(1) == 1;
+     const c10::OptionalDeviceGuard device_guard(x.is_meta() ? std::nullopt : std::make_optional(x.device()));
++    using layout::mega_mhc::kNumAICores;
+     const uint32_t num_ai_cores = runtime->get_num_sms();
+     DJ_HOST_ASSERT(num_ai_cores == kNumAICores);
+     const int epilogue_block_m = get_epilogue_block_m(shape_m);
+diff --git a/deep_gemm/__init__.py b/deep_gemm/__init__.py
+--- a/deep_gemm/__init__.py
++++ b/deep_gemm/__init__.py
+@@ -1,4 +1,5 @@
+-__version__ = '0.1.6'
++__version__ = '0.1.6+aic28.1b1409a.mhc1'
++MEGA_MHC_NUM_SMS = 28
+ 
+ import os
+ import torch
+diff --git a/deep_gemm/include/deep_gemm/layout/mega_mhc.hpp b/deep_gemm/include/deep_gemm/layout/mega_mhc.hpp
+--- a/deep_gemm/include/deep_gemm/layout/mega_mhc.hpp
++++ b/deep_gemm/include/deep_gemm/layout/mega_mhc.hpp
+@@ -17,7 +17,10 @@
+ constexpr uint32_t MAD_K = 64;
+ constexpr uint32_t SUB_BLOCK_M = BLOCK_M / kNumSubAIVs;
+ constexpr uint32_t BLOCK_H = BLOCK_K / kNumRoutes;
+-constexpr uint32_t kNumKSplits = 8;
++// Keep this geometry local to MegaMHC. Other kernels still depend on the
++// common header's 32-core geometry. All 28 AICs participate (4 splits x 7).
++constexpr uint32_t kNumAICores = 28;
++constexpr uint32_t kNumKSplits = 4;
+ 
+ // Split-K partitions
+ static_assert(kNumKSplits > 0 && kNumAICores >= kNumKSplits && kNumAICores % kNumKSplits == 0);
+@@ -86,12 +89,17 @@
+ };
+ 
+ constexpr uint32_t kWorkspaceBlockM = 64;
++// Consecutive HC stores from one AIV are 7 * BLOCK_M rows apart (112
++// or 224). Interleave splits every 16 rows so both strides are affine.
++// Prenorm tiles can span 32 rows and keep the original 64-row layout.
++constexpr uint32_t kHCBlockM = 16;
++static_assert(kWorkspaceBlockM % kHCBlockM == 0);
+ 
+ // Prenorm/HC workspace M order is [M block, K split, row within block]
+-template <uint32_t kNumKSplits, uint32_t BLOCK_M = 1>
++template <uint32_t kNumKSplits, uint32_t BLOCK_M = 1, uint32_t Rows = kWorkspaceBlockM>
+ constexpr __aicore__ uint64_t get_workspace_m_idx(uint32_t m_idx, uint32_t k_split_idx = 0) {
+-    static_assert(BLOCK_M > 0 && kWorkspaceBlockM % BLOCK_M == 0);
+-    return (uint64_t(m_idx / kWorkspaceBlockM) * kNumKSplits + k_split_idx) * kWorkspaceBlockM + m_idx % kWorkspaceBlockM;
++    static_assert(BLOCK_M > 0 && Rows % BLOCK_M == 0);
++    return (uint64_t(m_idx / Rows) * kNumKSplits + k_split_idx) * Rows + m_idx % Rows;
+ }
+ 
+ template <uint32_t SHAPE_N>
+@@ -100,16 +108,16 @@
+ }
+ 
+ constexpr __aicore__ uint32_t get_sqr_sum_split_stride_bytes() {
+-    return kWorkspaceBlockM * sizeof(float);
++    return kHCBlockM * sizeof(float);
+ }
+ 
+ template <uint32_t kNumKSplits, uint32_t M_STRIDE>
+ constexpr __aicore__ uint32_t get_sqr_sum_m_stride_bytes() {
+-    static_assert(M_STRIDE % kWorkspaceBlockM == 0);
++    static_assert(M_STRIDE % kHCBlockM == 0);
+     return M_STRIDE * kNumKSplits * sizeof(float);
+ }
+ 
+-// Prenorm [ceil(M/64), splits, 64, N], then HC [ceil(M/64), splits, 64]
++// Prenorm [ceil(M/64), splits, 64, N], then HC [round_up(M,64)/16, splits, 16]
+ // RMS reserves the same capacity as HC, packed into smaller M groups by the kernel
+ template <uint32_t SHAPE_N, uint32_t kNumKSplits>
+ struct MegaHCWorkspaceLayout {
+diff --git a/deep_gemm/include/deep_gemm/mega_mhc.hpp b/deep_gemm/include/deep_gemm/mega_mhc.hpp
+--- a/deep_gemm/include/deep_gemm/mega_mhc.hpp
++++ b/deep_gemm/include/deep_gemm/mega_mhc.hpp
+@@ -755,7 +755,7 @@
+             if (num_sqr_sum_m_blocks > 0) {
+                 asc_unlock(PIPE_V, kUBSqrSumBufOffset);
+                 asc_lock(PIPE_MTE3, kUBSqrSumBufOffset);
+-                const uint64_t workspace_m_idx = get_workspace_m_idx<kNumKSplits, SUB_BLOCK_M>(sub_m_idx, k_split_idx);
++                const uint64_t workspace_m_idx = get_workspace_m_idx<kNumKSplits, SUB_BLOCK_M, kHCBlockM>(sub_m_idx, k_split_idx);
+                 asc_copy_ub2gm_align(gm_sqr_sum.index(workspace_m_idx, 0).ptr(), ub_hc_sqr_sum.ptr(), num_sqr_sum_m_blocks,
+                                      SUB_BLOCK_M * sizeof(float), asc_store_l2_cache_mode::NORMAL_FIRST_VICTIM,
+                                      kSqrSumGMStride, ub_hc_sqr_sum.size_per_stage());
+diff --git a/deep_gemm/include/deep_gemm/mega_mhc_epilogue.hpp b/deep_gemm/include/deep_gemm/mega_mhc_epilogue.hpp
+--- a/deep_gemm/include/deep_gemm/mega_mhc_epilogue.hpp
++++ b/deep_gemm/include/deep_gemm/mega_mhc_epilogue.hpp
+@@ -371,12 +371,13 @@
+         const uint32_t actual_m = min(shape_m - m_idx, BLOCK_M);
+         asc_sync_wait(PIPE_V, PIPE_MTE2, static_cast<event_t>(kMixInputFlagOffset + stage_idx));
+         const uint64_t workspace_m_idx = get_workspace_m_idx<kNumKSplits, BLOCK_M>(m_idx);
++        const uint64_t hc_m_idx = get_workspace_m_idx<kNumKSplits, BLOCK_M, kHCBlockM>(m_idx);
+         // Keep the per-split UB stride fixed for partial M blocks
+         // One descriptor traverses every GEMM split; the other traverses HC statistics
+         asc_copy_gm2ub_align(ub_prenorm[stage_idx].ptr(), gm_prenorm.index(workspace_m_idx, 0).ptr(), kNumKSplits,
+                              actual_m * SHAPE_N * sizeof(float), 0, 0, false, asc_load_l2_cache_mode::NOTALLOC_KEEP, get_prenorm_split_stride_bytes<SHAPE_N>(),
+                              ub_prenorm.shape_n * sizeof(float));
+-        asc_copy_gm2ub_align(ub_hc_sqr_sum[stage_idx].ptr(), gm_hc_sqr_sum.index(workspace_m_idx, 0).ptr(), kNumKSplits, actual_m * sizeof(float),
++        asc_copy_gm2ub_align(ub_hc_sqr_sum[stage_idx].ptr(), gm_hc_sqr_sum.index(hc_m_idx, 0).ptr(), kNumKSplits, actual_m * sizeof(float),
+                              0, 0, false, asc_load_l2_cache_mode::NOTALLOC_KEEP, get_sqr_sum_split_stride_bytes(), ub_hc_sqr_sum.shape_n * sizeof(float));
+         asc_sync_notify(PIPE_MTE2, PIPE_V, static_cast<event_t>(kMixInputFlagOffset + stage_idx));
+     }
