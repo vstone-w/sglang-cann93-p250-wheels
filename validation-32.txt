@@ -1,0 +1,72 @@
+Ascend 950DT 9582, 32 Cube cores per device
+CANN 9.3.0.P250-950-20261223, torch 2.13.0+cpu, torch_npu 2.13.0.post1+dev20261216
+Image manifest sha256:edb0568e4537c374cb76ee5afa62c0289ccab9f691a3d78acb58d7d262ad06a7
+DeepGEMM source c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5
+e6a273cb5985dcd45c62934fad6ff2f948cb013d8768a2a4ab6c151db4131b5a  sgl_deepgemm_ascend-0.1.6+sgl.c9e670fb7ff9.torch2.13.0.full-cp312-cp312-linux_aarch64.whl
+
+检测到 8 张可见 NPU，每张 32 个 Cube 核。
+AIC32 选中 4 个包，SHA-256 全部通过。
+Successfully installed deep-select-1.1.0+e90f113.20261222.63804 flash-mla-1.0.0+d19c68a sgl-deepgemm-ascend-0.1.6+sgl.c9e670fb7ff9.torch2.13.0.full tile-kernels-2.2.0
+
+Single-device checks
+GROUP mhc
+PASS mhc 1 5120 col bf16 maxdiff 1.1920928955078125e-07
+PASS mhc 17 5120 row bf16fp8 maxdiff 0.0
+PASS mhc 17 5120 col bf16fp8 maxdiff 0.0
+PASS mhc 17 5120 row fp4 maxdiff 0.0
+PASS mhc 17 5120 col fp8fp4 maxdiff 0.0
+PASS mhc 17 5120 row dual maxdiff 0.0
+PASS mhc 65 5120 col dual maxdiff 1.3709068298339844e-06
+PASS mhc 113 5120 row both maxdiff 0.0
+OK mhc
+GROUP gate
+PASS gate 1 diff 1.3766765505351941e-14
+PASS gate 16 diff 7.66053886991358e-15
+OK gate
+GROUP qkv
+diff (4, 32768) 0.0
+diff (2, 512) 0.0
+PASS qkv 4
+diff (17, 36864) 0.0
+diff (15, 512) 0.0
+PASS qkv 17
+diff (129, 36864) 0.0
+diff (114, 512) 0.0
+PASS qkv 129
+OK qkv
+GROUP wv
+diff (4, 5120) 6.955794341195029e-19
+PASS wv 4
+diff (17, 5120) 1.0721278872289838e-14
+PASS wv 17
+diff (129, 5120) 2.8767774273852353e-10
+PASS wv 129
+OK wv
+GROUP flash_prefill
+PASS prefill 3 64 64 diff 2.1921919142187107e-06
+PASS prefill 33 64 128 diff 2.390051804468385e-06
+PASS prefill 17 128 128 diff 2.4026746814342914e-06
+OK flash_prefill
+GROUP flash_decode
+PASS decode 3 64 diff 2.4382284209423233e-06
+PASS decode 17 128 diff 2.4061887415882666e-06
+OK flash_decode
+GROUP flash_fused_prefill
+PASS fused_prefill 3 64 diff 0.0003537409065756947
+PASS fused_prefill 17 128 diff 0.00035229732748121023
+OK flash_fused_prefill
+GROUP flash_fused_decode
+PASS fused_decode 3 64 diff 0.0003537409065756947
+PASS fused_decode 17 128 diff 0.00035229732748121023
+OK flash_fused_decode
+GROUP moe_shared
+PASS single-rank MTE shared_routed_post_scale None
+PASS single-rank MTE shared_routed_post_scale 0.0
+PASS single-rank MTE shared_routed_post_scale 1.0
+PASS single-rank MTE shared_routed_post_scale 1.5
+OK moe_shared
+COMPLETED errors [] peak MiB 376
+
+EP8 low latency shared expert
+Default UBMEM layer: HcclChannelAcquire failed with 9 (timeout) before any numerical comparison.
+DG_EP8_NETWORK_LAYER_INDEX=0: 8 ranks reported link_ready[0] socket_ok[0] connecting[32] before the test time limit. No EP8 accuracy result.

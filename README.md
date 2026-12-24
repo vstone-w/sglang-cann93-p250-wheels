@@ -91,4 +91,4 @@ swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.
 
 ## 验证范围
 
-28 核 Ascend 950DT 9572 八卡服务已通过两条 curl 检查。32 核通过离线编译、链接检查，服务结果待确认。 [实测记录与复现命令](VALIDATION.md)
+28 核 Ascend 950DT 9572 八卡 DSpark 服务通过两条 curl 检查。32 核 Ascend 950DT 9582 使用分发包，通过 29 项单卡检查。EP8 共享专家测试停在建链阶段，尚无精度结论。32 核仅做算子测试，未启动模型服务。 [实测记录与复现命令](VALIDATION.md)
