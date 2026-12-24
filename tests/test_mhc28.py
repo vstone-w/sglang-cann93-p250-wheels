@@ -1,6 +1,5 @@
 """Check wheel selection and the 28-core MegaMHC workspace without an NPU."""
 
-import re
 import unittest
 import zipfile
 
@@ -26,25 +25,19 @@ class MegaMHC28(unittest.TestCase):
 
     def test_build_capability_and_scope(self):
         mod, layout, common = self.wheel_sources(28)
-        self.assertIn("MEGA_MHC_NUM_SMS = 28", mod)
-        self.assertIn("kNumAICores = 28;", layout)
+        self.assertNotIn("MEGA_MHC_NUM_SMS = 28", mod)
+        self.assertIn("kNumAICores = DG_MHC_CORES;", layout)
+        self.assertIn("cores == 28 ? 4u : 8u", layout)
+        self.assertIn("kNumKSplits == 4 ? 16 : kWorkspaceBlockM", layout)
         self.assertIn("kNumAICores = 32;", common)
-        other_mod, other_layout, other_common = self.wheel_sources(32)
-        self.assertNotIn("MEGA_MHC_NUM_SMS = 28", other_mod)
-        self.assertIn("kNumKSplits = 8;", other_layout)
-        self.assertIn("kNumAICores = 32;", other_common)
+        self.assertEqual((mod, layout, common), self.wheel_sources(32))
 
     def test_hc_store_strides_and_padding(self):
-        _, layout, _ = self.wheel_sources(28)
+        for cores, splits, pack in ((28, 4, 16), (32, 8, 64)):
+            with self.subTest(cores=cores):
+                self.check_hc_layout(cores, splits, pack, 64)
 
-        def const(name):
-            return int(re.search(r"\b" + name + r" = (\d+);", layout).group(1))
-
-        splits = const("kNumKSplits")
-        cores = const("kNumAICores")
-        pack = const("kHCBlockM")
-        group = const("kWorkspaceBlockM")
-        self.assertEqual((cores, splits, pack, group), (28, 4, 16, 64))
+    def check_hc_layout(self, cores, splits, pack, group):
         per_split = cores // splits
 
         def idx(m, s):

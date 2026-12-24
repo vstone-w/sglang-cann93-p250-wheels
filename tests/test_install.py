@@ -40,14 +40,16 @@ class InstallTests(unittest.TestCase):
             self.assertEqual(
                 set(selected[n]), {"deep_select", "tile_kernels", "flash_mla", "deep_gemm"}
             )
-            for name in install.PER_DEVICE:
-                self.assertEqual(selected[n][name][0].parent.name, f"aic{n}")
-            for name in install.COMMON:
+            for name in install.PACKAGES:
                 self.assertEqual(selected[n][name][0].parent, install.WHEELS)
-        for name in install.COMMON:
-            self.assertEqual(selected[28][name], selected[32][name])
-        for name in install.PER_DEVICE:
-            self.assertNotEqual(selected[28][name][1], selected[32][name][1])
+        self.assertEqual(selected[28], selected[32])
+
+    def test_old_profile_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "SHA256SUMS").write_text("0" * 64 + "  aic28/deep_gemm-1.whl\n")
+            with self.assertRaises(ValueError):
+                install.select_wheels(root, 28)
 
     def test_corrupt_file_rejected(self):
         with tempfile.TemporaryDirectory() as d:
@@ -58,7 +60,7 @@ class InstallTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 install.select_wheels(root, 32)
 
-    def test_automatic_install_selects_one_profile(self):
+    def test_automatic_install_selects_common_bundle(self):
         for n in install.PROFILES:
             with self.subTest(cores=n), mock.patch("sys.argv", ["install.py"]), \
                     mock.patch.object(install, "current_machine", return_value=n), \
@@ -71,8 +73,7 @@ class InstallTests(unittest.TestCase):
                 urls = [x for x in cmd if x.startswith("file:")]
                 self.assertEqual(len(urls), 4)
                 self.assertTrue(all("#sha256=" in u for u in urls))
-                self.assertEqual(sum(f"/aic{n}/" in u for u in urls), 2)
-                self.assertTrue(all(f"/aic{60-n}/" not in u for u in urls))
+                self.assertTrue(all("/aic28/" not in u and "/aic32/" not in u for u in urls))
 
     def test_no_override_on_install(self):
         with mock.patch("sys.argv", ["install.py", "--cores", "28"]), \

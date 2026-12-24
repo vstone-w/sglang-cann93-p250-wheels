@@ -1,0 +1,103 @@
+[plain]
+Successfully installed deep-gemm-0.1.6+e58ce71 deep-select-1.1.0+e90f113.20261222.63804 flash-mla-1.0.0+d19c68a tile-kernels-2.2.0
+Ran 9 tests in 0.435s
+OK
+INSTALL_OK 28
+
+[suite1]
+--- prefill 2026-12-24T03:39:17+00:00
+rc=0
+PASS prefill 3 64 64 diff 2.1921919142187107e-06
+PASS prefill 33 64 128 diff 2.390051804468385e-06
+PASS prefill 17 128 128 diff 2.4026746814342914e-06
+DONE prefill peak allocated MiB 6
+--- mhc 2026-12-24T03:39:29+00:00
+rc=0
+PASS 1 5120 col bf16 maxdiff 1.1920928955078125e-07
+PASS 17 5120 row both maxdiff 0.0
+PASS 17 5120 col both maxdiff 0.0
+DONE mhc peak allocated MiB 24
+--- qkv 2026-12-24T03:39:59+00:00
+rc=0
+START qkv 4 32768
+diff (4, 32768) 0.0
+diff (2, 512) 0.0
+PASS qkv 4 32768
+START qkv 17 36864
+diff (17, 36864) 0.0
+diff (15, 512) 0.0
+PASS qkv 17 36864
+DONE qkv peak allocated MiB 58
+--- wv 2026-12-24T03:40:42+00:00
+rc=0
+START wv 1 5120
+diff (1, 5120) 2.7400529430796146e-18
+PASS wv 1 5120
+START wv 17 5120
+diff (17, 5120) 1.0721278025256891e-14
+PASS wv 17 5120
+DONE wv peak allocated MiB 92
+
+[suite2]
+--- decode 2026-12-24T03:41:55+00:00
+rc=0
+PASS decode 3 64 diff 2.4382284209423233e-06
+PASS decode 17 128 diff 2.4061887415882666e-06
+DONE decode peak allocated MiB 4
+--- fused_prefill 2026-12-24T03:42:07+00:00
+rc=0
+PASS fused_prefill 3 64 diff 0.0003537409065756947
+PASS fused_prefill 17 128 diff 0.00035229732748121023
+DONE fused_prefill peak allocated MiB 19
+--- fused_decode 2026-12-24T03:42:18+00:00
+rc=0
+PASS fused_decode 3 64 diff 0.0003537409065756947
+PASS fused_decode 17 128 diff 0.00035229732748121023
+DONE fused_decode peak allocated MiB 19
+--- gate 2026-12-24T03:42:30+00:00
+rc=0
+PASS gate 1 diff 1.3766765505351941e-14
+PASS gate 16 diff 7.66053886991358e-15
+DONE gate peak allocated MiB 19
+
+[boundary]
+START qkv 129 36864
+diff (129, 36864) 0.0
+diff (114, 512) 0.0
+PASS qkv 129 36864
+DONE qkv peak allocated MiB 74
+START wv 129 5120
+diff (129, 5120) 2.8767774273852353e-10
+PASS wv 129 5120
+DONE wv peak allocated MiB 105
+
+[moe1]
+PASS single-rank MegaMoE, 4 tokens, 8 experts, top-6, default / low-latency / regular
+DONE peak allocated MiB 87
+
+[compile2]
+PASS q_28_16_32768
+PASS q_28_16_36864
+PASS w_28_16
+PASS q_28_144_32768
+PASS q_28_144_36864
+PASS w_28_144
+PASS q_28_256_32768
+PASS q_28_256_36864
+PASS w_28_256
+PASS mhc_28_bf16
+PASS mhc_28_both
+PASS mhc_28_chunk
+PASS q_32_16_32768
+PASS q_32_16_36864
+PASS w_32_16
+PASS q_32_144_32768
+PASS q_32_144_36864
+PASS w_32_144
+PASS q_32_256_32768
+PASS q_32_256_36864
+PASS w_32_256
+PASS mhc_32_bf16
+PASS mhc_32_both
+PASS mhc_32_chunk
+compiled 24 of 24

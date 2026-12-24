@@ -1,3 +1,5 @@
+> 本页存档的是 main 分支的旧版分核方案。1224 版请按 [README](README.md) 安装，并参考[单算子验证](VALIDATION.md)。请勿将下文的旧补丁应用到 1224 版。
+
 # 在 Ascend 950 上验证 28 核 MegaMHC
 
 此版本将 MegaMHC 的 28 核内核和 SGLang 的调度改动分开交付。安装与启用见 [README](README.md)。调度补丁适用于 [randgun/sglang 的 fd5cd0a2](https://github.com/randgun/sglang/tree/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769)，保留 4 路 mHC、隐藏维度 5120、非 CP Prefill、非 batch invariant 和可融合层间边界的检查。

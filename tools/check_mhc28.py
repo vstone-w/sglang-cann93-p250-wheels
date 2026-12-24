@@ -1,4 +1,4 @@
-"""Correctness probe for the 28-core MegaMHC build, based on DeepGEMM-Ascend's tests."""
+"""Correctness probe for the 28/32-core MegaMHC build, based on DeepGEMM-Ascend's tests."""
 
 import json
 import os
@@ -47,13 +47,9 @@ def test_case(m, h, seed, layout, bf16_only=False):
 
 if __name__ == "__main__":
     torch.npu.set_device(0)
-    print("START", dg.__version__, dg.get_num_sms(), dg.MEGA_MHC_NUM_SMS, flush=True)
-    assert (
-        dg.get_num_sms()
-        == dg.MEGA_MHC_NUM_SMS
-        == torch.npu.get_device_properties(0).cube_core_num
-        == 28
-    )
+    cores = torch.npu.get_device_properties(0).cube_core_num
+    print("START", dg.__version__, dg.get_num_sms(), cores, flush=True)
+    assert dg.get_num_sms() == cores and cores in (28, 32)
     items = []
     cases = (
         1,

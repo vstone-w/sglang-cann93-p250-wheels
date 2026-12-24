@@ -9,8 +9,7 @@ import sys
 
 WHEELS = Path(__file__).resolve().parent / "wheels"
 PROFILES = (28, 32)
-COMMON = ("deep_select", "tile_kernels")
-PER_DEVICE = ("flash_mla", "deep_gemm")
+PACKAGES = ("deep_select", "tile_kernels", "flash_mla", "deep_gemm")
 
 
 def detect_cores(npu):
@@ -27,7 +26,7 @@ def detect_cores(npu):
     if len(set(cores)) != 1:
         raise RuntimeError(
             f"可见设备的 Cube 核数不一致 {cores}。请用 ASCEND_RT_VISIBLE_DEVICES "
-            "选择同一规格的设备，并分别安装到独立环境。"
+            "选择同一规格的设备。"
         )
     print(f"检测到 {count} 张可见 NPU，每张 {cores[0]} 个 Cube 核。")
     return cores[0]
@@ -48,31 +47,26 @@ def select_wheels(root, cores):
     """Accept exactly the expected distributions, all pinned by the manifest."""
     if cores not in PROFILES:
         raise ValueError("仅支持 28 核和 32 核。")
-    profile = f"aic{cores}"
-    expected = {**dict.fromkeys(COMMON, "."), **dict.fromkeys(PER_DEVICE, profile)}
+    # The same two operator wheels dispatch inside the kernel library on both devices.
     selected = {}
     for line in (root / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
         digest, name = line.split(maxsplit=1)
         if not re.fullmatch(r"[0-9a-f]{64}", digest) or not re.fullmatch(
-            r"(?:aic(?:28|32)/)?[a-zA-Z0-9_+.-]+\.whl", name
+            r"[a-zA-Z0-9_+.-]+\.whl", name
         ):
             raise ValueError("校验清单格式错误。")
-        rel = Path(name)
-        parent = str(rel.parent)
-        if parent not in (".", profile):
-            continue
-        dist = rel.name.split("-", 1)[0]
-        if expected.get(dist) != parent or dist in selected:
+        dist = name.split("-", 1)[0]
+        if dist not in PACKAGES or dist in selected:
             raise ValueError(f"清单包含错误或重复的包 {name}")
-        path = root / rel
+        path = root / name
         with path.open("rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != digest:
                 raise ValueError(f"SHA-256 校验失败 {name}")
         selected[dist] = (path, digest)
-    missing = expected.keys() - selected.keys()
+    missing = set(PACKAGES) - selected.keys()
     if missing:
         raise ValueError(f"清单缺少 {', '.join(sorted(missing))}")
-    return [selected[k] for k in expected]
+    return [selected[k] for k in PACKAGES]
 
 
 def pip_command(files, target=None):
@@ -81,12 +75,11 @@ def pip_command(files, target=None):
            "--only-binary=:all:", "--force-reinstall", "--require-hashes"]
     if target:
         cmd += ["--target", str(target)]
-    # AIC28 and AIC32 FlashMLA have the same version and filename.
     return cmd + [f"{path.as_uri()}#sha256={digest}" for path, digest in files]
 
 
 def main():
-    parser = argparse.ArgumentParser(description="自动选择当前 Ascend 设备的离线 wheel")
+    parser = argparse.ArgumentParser(description="检测 Ascend 设备并安装 28/32 核通用 wheel")
     parser.add_argument("--dry-run", action="store_true", help="校验并列出选定文件，不安装")
     parser.add_argument("--cores", choices=PROFILES, type=int, help="仅供 --dry-run 离线预览")
     parser.add_argument("--target", type=Path, help="可选的空目录，避免改动当前 Python 环境")
