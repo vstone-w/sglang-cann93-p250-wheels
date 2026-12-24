@@ -1,8 +1,10 @@
 # SGLang 昇腾离线 wheel · 1224
 
-本分支使用 #1283 的完整 DeepGEMM 打包方式，支持 MegaMoE 的 `shared_routed_post_scale` 和 `num_ai_cores` 参数。
+本分支使用 [sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) 的完整 DeepGEMM 打包方式，支持 MegaMoE 的 `shared_routed_post_scale` 和 `num_ai_cores` 参数。
 
 **Ascend 950 的 28 核和 32 核设备共用同一套 wheel。** FlashMLA 和 DeepGEMM 在算子内部读取当前设备的 Cube 核数。调用方使用相同的 API，无需按核数选择包或传入核数。
+
+`install.sh` 默认安装 `c9e670f` 版 DeepGEMM。需要复现 #1283 的 `a86a44c` 预览版时，请从[独立归档（aarch64 / x86_64）](archive/deepgemm-1283/)手动安装。两个版本共用 `deep_gemm` 导入名，请分环境使用。
 
 ## 安装
 
