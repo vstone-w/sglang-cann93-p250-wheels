@@ -2,7 +2,7 @@
 
 ## [1224 版 · 28/32 核通用 wheel](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224)
 
-使用 `1224` 分支可在 28 核和 32 核设备安装同一组文件。FlashMLA 和 DeepGEMM 根据当前设备自动调度。[完整环境与依赖](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/1224/README.md) · [单算子验证记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/1224/VALIDATION.md)
+使用 `1224` 分支可在 28 核和 32 核设备安装同一组文件。FlashMLA 和 DeepGEMM 根据当前设备自动调度。[完整环境与依赖](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/1224/README.md) · [服务及单算子验证记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/1224/VALIDATION.md)
 
 ```bash
 git clone --depth 1 --branch 1224 https://github.com/vstone-w/sglang-cann93-p250-wheels.git
@@ -17,10 +17,14 @@ bash install.sh
 | PyTorch | `torch 2.13.0+cpu`，`torch_npu 2.13.0.post1+dev20261216` |
 | C++ | C++20，G++ `13.4.0`，Bisheng Clang `15.0.5`，`_GLIBCXX_USE_CXX11_ABI=1` |
 | Triton | `triton 3.6.0`，`triton_ascend 3.6.0.post3`，`tilelang 0.1.15` |
-| 源码 | FlashMLA [`d19c68a096`](https://github.com/vstone-w/FlashMLA/commit/d19c68a0968f0588c8b4740d3c3ae7edfd20a934)，DeepGEMM-Ascend [`e58ce71a5e`](https://github.com/vstone-w/DeepGEMM-Ascend/commit/e58ce71a5ef11345d2b57fc756f2f8aa60371284) |
+| 源码 | FlashMLA [`d19c68a096`](https://github.com/vstone-w/FlashMLA/commit/d19c68a0968f0588c8b4740d3c3ae7edfd20a934)，DeepGEMM-Ascend-full [`c9e670fb7f`](https://github.com/vstone-w/DeepGEMM-Ascend-full/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) |
 | 依赖 | DeepJIT [`18fe520b04`](https://github.com/deepseek-ai/DeepJIT/commit/18fe520b0473fc45d32d2f0e86923da707de19ab)，magic_enum [`b233b96e49`](https://github.com/Neargye/magic_enum/commit/b233b96e49d371bad00300f59b5ba581100b8745)，DeepSelect [`e90f113014`](https://github.com/deepseek-ai/DeepSelect/commit/e90f113014a2b8ad49082ecc4829c4511b1e9c13)，TileKernels 2.2.0 对照 [`370fc7fcc0`](https://github.com/deepseek-ai/TileKernels/commit/370fc7fcc09a6f7ea04679ee65c9a9f3b50f4a18) |
 | 框架参考 | randgun/sglang `dsv41-perf-1202` [`fd5cd0a24d`](https://github.com/randgun/sglang/commit/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769)，`sgl_kernel_npu 2026.11.0.post4` |
-| 验证范围 | 28 核单卡 20 个精度用例和 1 个 MegaMoE 模式一致性用例通过，32 核离线编译与调度检查。尚未验证 32 核实卡和整机服务 |
+| 完整包 | `sgl-deepgemm-ascend 0.1.6+sgl.c9e670fb7ff9.torch2.13.0.full`，导入名 `deep_gemm` |
+| 上游与构建 | [DeepGEMM #65 `a86a44c`](https://github.com/baimangmang3/DeepGEMM-Ascend-public/commit/a86a44ca72e266bc5b4ad2605da2b48f22d038b8)、[sgl-kernel-npu #1283 `19614cb`](https://github.com/sgl-project/sgl-kernel-npu/commit/19614cb2e01f0eed4bb78f1ead7aa442c267e07d) |
+| 验证范围 | 28 核八卡 DSpark 服务通过两条 curl 检查，32 核通过离线编译与链接。 |
+
+旧版 `deep-gemm` 和新包共享导入名。升级时请在干净环境中安装，或用 `bash install.sh --target "$PWD/site-1224"` 并将新目录放到 `PYTHONPATH` 最前面。
 
 ---
 
