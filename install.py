@@ -1,6 +1,7 @@
 """Install the matching offline CANN wheel bundle from this checkout."""
 import argparse
 import hashlib
+from importlib import metadata
 from pathlib import Path
 import platform
 import re
@@ -9,7 +10,7 @@ import sys
 
 WHEELS = Path(__file__).resolve().parent / "wheels"
 PROFILES = (28, 32)
-PACKAGES = ("deep_select", "tile_kernels", "flash_mla", "deep_gemm")
+PACKAGES = ("deep_select", "tile_kernels", "flash_mla", "sgl_deepgemm_ascend")
 
 
 def detect_cores(npu):
@@ -40,7 +41,24 @@ def current_machine():
     import torch_npu  # Registers torch.npu.
 
     print(f"Python {sys.executable} / torch {torch.__version__} / torch_npu {torch_npu.__version__}")
+    if torch.__version__.split("+", 1)[0] != "2.13.0" or not torch_npu.__version__.startswith("2.13."):
+        raise RuntimeError("此完整包基于 torch 2.13.0 和 torch_npu 2.13 构建，请核对配套镜像。")
     return detect_cores(torch.npu)
+
+
+def check_legacy_provider(target):
+    """A different distribution can own the same deep_gemm package files."""
+    if target is not None:
+        return
+    try:
+        legacy = metadata.distribution("deep-gemm")
+    except metadata.PackageNotFoundError:
+        return
+    raise RuntimeError(
+        f"检测到旧发行包 deep-gemm {legacy.version}，它也提供 deep_gemm。"
+        "请在干净的环境中安装，或使用 bash install.sh --target 新目录，"
+        "再将该目录加入服务 PYTHONPATH 的最前面。"
+    )
 
 
 def select_wheels(root, cores):
@@ -96,6 +114,7 @@ def main():
     target = args.target.resolve() if args.target else None
     if target and target.exists() and (not target.is_dir() or any(target.iterdir())):
         raise RuntimeError("--target 请指定空目录或新目录。")
+    check_legacy_provider(target)
     sys.stdout.flush()
     subprocess.run(pip_command(files, target), check=True)
     print(f"AIC{cores} 安装完成，目标为 {target or sys.executable}。")

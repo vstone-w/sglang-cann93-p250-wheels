@@ -1,84 +1,68 @@
-# 1224 单算子验证
+# 1224 完整版验证
 
-## 范围和结果
+## SGLang 性能分支
 
-Ascend 950DT 9572，28 个 Cube 核，56 个 Vector 核，单卡。镜像、版本和源码见 [README](README.md)。在 P250 容器内通过了独立目录安装和全新虚拟环境中的 `bash install.sh`，确认四个模块均从新环境加载。两种核数安装相同的 [4 个 wheel](wheels/SHA256SUMS)。
+28 核 Ascend 950DT 9572 八卡服务已通过两条 curl 检查。32 核通过离线编译、链接检查，服务结果待确认。本轮只做服务冒烟和算子精度检查，未跑性能压测。
 
-共通过 **20 个精度用例和 1 个单卡 MegaMoE 模式一致性用例**。可查看[安装、逐项差异和编译输出摘录](validation-1224.txt)。所有上卡测试均串行执行。未运行性能压测、整机推理、curl、跨卡通信或 32 核实卡测试。
+- [`randgun/sglang@fd5cd0a`](https://github.com/randgun/sglang/commit/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769)，分支 `dsv41-perf-1202`，干净检出，未修改框架。使用 `DeepSeek-V4.1-Flash-1017`，模型别名 `dsv4`。
+- P250 的 `20261223` 镜像，TP8、Attention DP8、EP8、DSpark 5 个草稿 token、块大小 4、Encoder SWA bounded replay。主模型与草稿模型均捕获 `1,2,4,6,8,10,12,16` 八档图。
+- 28 核启动沿用 `ascend_ops`，prefill 走 `alltoallv`，decode 走 `low_latency`。日志记录 `fused_op_provider='cann'` 和 `target_shared_expert=False`。实际进程从本次安装目录加载了 `deep_gemm/_C`。本次 28 核 curl 不覆盖 MegaMoE 共享专家融合，也不代表框架触发了每个 28 核融合算子。
+- `POST /v1/chat/completions`，`temperature=0`、`stream=false`。校验最终 `message.content` 和停止原因。第一题沿用默认思考配置，第二题传入 `chat_template_kwargs.thinking=false`。
 
-| 算子 | 输入覆盖 | 通过数 | 最大观测差异 |
-| --- | --- | ---: | ---: |
-| FlashMLA 稀疏预填充 | `(行数, 头数, topk)` 为 `(3,64,64)`、`(33,64,128)`、`(17,128,128)` | 3 | 2.403e-6 |
-| FlashMLA FP8 KV 解码 | 3 行 64 头、17 行 128 头，topk 128 | 2 | 2.438e-6 |
-| 融合 Q Norm、RoPE、稀疏预填充、逆 RoPE 和 FP8 转换 | 同上 | 2 | 3.537e-4 |
-| 融合解码 | 同上，528 字节 KV 槽 | 2 | 3.537e-4 |
-| `v41f_qkv_lora` | `(M,N)` 为 `(4,32768)`、`(17,36864)`、`(129,36864)` | 3 | Q 和解码后的 KV 均为 0 |
-| `v41f_wv_o_proj` | `M=1,17,129`，`N=5120` | 3 | 2.877e-10 |
-| MegaMHC | `H=5120`，1 行 BF16，17 行 BF16 + FP8 含行、列布局 | 3 | 1.192e-7 |
-| MegaGate | `M=1,16`，`H=5120`，384 个专家，top-6 | 2 | 1.377e-14 |
-| FP8×FP4 MegaMoE | 单进程 HCCL，4 个 token、8 个专家、top-6，`H=5120`，中间维度 512 | 1 | 默认、低延迟、常规调度输出逐位一致，路由计数通过 |
+| 问题 | HTTP | 最终回复 | finish_reason |
+| --- | --- | --- | --- |
+| 请计算 36 除以 4。只输出结果数字。 | 200 | `9` | `stop` |
+| 中国的首都是哪座城市？只输出城市名，不要解释。 | 200 | `北京` | `stop` |
 
-### 差异与判据
+```bash
+curl --fail --noproxy '*' http://127.0.0.1:36053/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"dsv4","messages":[{"role":"user","content":"请计算 36 除以 4。只输出结果数字。"}],"temperature":0,"max_tokens":1024,"stream":false}'
+curl --fail --noproxy '*' http://127.0.0.1:36053/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"dsv4","messages":[{"role":"user","content":"中国的首都是哪座城市？只输出城市名，不要解释。"}],"chat_template_kwargs":{"thinking":false},"temperature":0,"max_tokens":120,"stream":false}'
+```
 
-- FlashMLA 按 CPU FP32 参考计算，普通和融合路径均检查输出及 LSE，预填充另检查最大 logits。输出差异为 `sum((x-y)^2) / (sum(x^2)+sum(y^2))`，预填充阈值 `1e-5`，解码阈值 `5e-6`，融合输出反量化后阈值 `1e-3`。
-- QKV 和 WV/O 直接调用 `deep_gemm.experimental` 融合算子，使用 [DeepGEMM 参考实现](https://github.com/vstone-w/DeepGEMM-Ascend/blob/e58ce71a5ef11345d2b57fc756f2f8aa60371284/tests/experimental/test_v41_flash.py) 对照。归一化平方差阈值 `1e-4`。QKV 同时验证未写入的 KV 槽保持原值。单条 129-token 预填充覆盖超过 128 行后切换调度的边界。
-- MegaMHC 和 MegaGate 沿用对应源码的检查函数。MegaMHC 同时校验重复执行和相同输入行，MegaGate 对照 aclnn GEMM 和参考路由。表中的不同算子使用各自的度量，数值不能直接横向比较。
-- MegaMoE 在单卡内对照不同调度模式。未运行多卡 DeepEP 对照，结果仅说明单卡不同调度模式一致。
+## 核验范围
 
-### 32 核证据
+测试源码 [`c9e670fb7ff9`](https://github.com/vstone-w/DeepGEMM-Ascend-full/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) 与分发包源码一致。28 核实机使用首轮构建，SHA-256 为 `96b4d3ca110f0f9b01512651e388b97da20394d4102823428af808973463707d`。为去除编译器记录的本机绝对路径，在同一镜像的通用目录重新构建。两个包的 Python 文件和全部 49 个 DeepGEMM JIT 头文件逐字节相同，原生扩展及其 RECORD 不同。分发包 SHA-256 为 `e6a273cb5985dcd45c62934fad6ff2f948cb013d8768a2a4ab6c151db4131b5a`。重编包已通过独立安装、导入、原生接口及头文件校验。
 
-Bisheng `dav-3510` 对两种核数各编译、链接 12 个实例，合计 **24/24**。每种规格覆盖 QKV 的 2 种宽度 × 3 种行块、WV/O 的 3 种行块、MegaMHC 的 BF16、双输出和跨块配置。FlashMLA 在运行时读取设备核数，CPU 测试检查两种规格的任务覆盖。上述结果不能替代 32 核实卡精度。
+| 位置 | 内容 | 检查结果 |
+| --- | --- | --- |
+| 28 核单卡 | MegaMHC，H=5120，M=1、17、65、113。BF16、FP4、FP8、双量化、行和列布局 | 8/8，最大报告差异 1.371e-6，旧 FP8 参数逐位相同 |
+| 28 核单卡 | MegaGate，M=1、16 | 2/2，最大差异 1.377e-14 |
+| 28 核单卡 | `v41f_qkv_lora`，M=4、17、129，N=32768 或 36864 | 3/3，报告差异为 0 |
+| 28 核单卡 | `v41f_wv_o_proj`，M=4、17、129 | 3/3，最大差异 2.877e-10 |
+| 28 核单 rank | MegaMoE，4 token、8 个路由专家、top-6、1 个共享专家，`shared_routed_post_scale` 依次为 `None, 0, 1, 1.5` | 4/4，与 CPU BF16 参考值完全相同，仅覆盖本地 MTE 算术 |
+| 28 和 32 核离线 | 每种核数编译及链接 6 组 QKV、3 组 WV/O、6 组 MegaMHC，目标 `dav-3510` | 30/30 |
 
-## 复现
+各差异按照上游各算子的检查函数报告，不同算子数值不直接比较。单 rank 结果不覆盖跨卡通信。对照[上一版的验证记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/79aead514795fee7852bb52e43c175c507a97aa4/VALIDATION.md)可查未更换的 FlashMLA 测试。
 
-在配套镜像内，从此仓的 `1224` 分支根目录执行。预先选定单张可用卡。示例使用物理卡 0。DeepGEMM 测试依赖其源码仓中的 `tests/`，已安装 wheel 时无需再从源码编译 Python 扩展。
+## 复现算子检查
+
+先按 [README](README.md) 安装。在 wheel 仓库根目录执行以下命令，`ASCEND_RT_VISIBLE_DEVICES` 选择一张空闲卡。运行时从已安装的包导入 `deep_gemm`。
 
 ```bash
 set -e
 source /usr/local/Ascend/cann/set_env.sh
 source /usr/local/Ascend/nnal/atb/set_env.sh
-driver=/usr/local/Ascend/driver/lib64
-export LD_LIBRARY_PATH="$driver/driver:$driver/common:$driver${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export ASCEND_RT_VISIBLE_DEVICES=0 TORCH_USE_RTLD_GLOBAL=1 ASCEND_LAUNCH_BLOCKING=1
-export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2
-bash install.sh
-python3 -m unittest discover -s tests
-
-git clone --branch 1224 https://github.com/vstone-w/DeepGEMM-Ascend.git ../DeepGEMM-1224
-git -C ../DeepGEMM-1224 checkout --detach e58ce71a5ef11345d2b57fc756f2f8aa60371284
-export DG_TEST_SRC="$(cd ../DeepGEMM-1224 && pwd)"
-for op in prefill decode fused_prefill fused_decode qkv wv mhc gate
-do
-    python3 tools/check_1224.py "$op"
-done
-python3 tools/check_1224.py qkv --boundary
-python3 tools/check_1224.py wv --boundary
+export TORCH_USE_RTLD_GLOBAL=1 ASCEND_RT_VISIBLE_DEVICES=0
+export LD_LIBRARY_PATH="/usr/local/Ascend/driver/lib64/driver:/usr/local/Ascend/driver/lib64/common:/usr/local/Ascend/driver/lib64:$LD_LIBRARY_PATH"
+git clone https://github.com/vstone-w/DeepGEMM-Ascend-full.git build-dg
+git -C build-dg checkout --detach c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5
+for op in mhc gate qkv wv; do python3 build-dg/tests/check_full_ascend.py "$op"; done
 HCCL_SOCKET_IFNAME=lo python3 tools/check_moe_1224.py
-
-# 只做设备代码的离线编译和链接
 python3 tools/compile_1224.py
 ```
 
-## 从指定提交构建
+## 从源码构建完整 DeepGEMM
 
-在干净的配套容器中执行，使用新的检出目录。两个仓库各生成一个 wheel。通过 `python3 -m pip show deep-gemm flash-mla` 查看已安装的发行版号和 Git 后缀。
+在上方 `build-dg` 检出目录内执行。上游 `setup.py` 另有 POD 包构建逻辑，完整发行版请使用以下两个脚本。
 
 ```bash
-set -e
-source /usr/local/Ascend/cann/set_env.sh
-source /usr/local/Ascend/nnal/atb/set_env.sh
-export TORCH_USE_RTLD_GLOBAL=1
-git clone --branch 1224 https://github.com/vstone-w/FlashMLA.git build-mla
-(
-    cd build-mla
-    git checkout --detach d19c68a0968f0588c8b4740d3c3ae7edfd20a934
-    FLASH_MLA_BUILD_TARGET_PLATFORM=ASCEND ASCEND_NPU_ARCH=dav-3510 MAX_JOBS=10 python3 setup.py bdist_wheel
-)
-git clone --branch 1224 https://github.com/vstone-w/DeepGEMM-Ascend.git build-dg
-(
-    cd build-dg
-    git checkout --detach e58ce71a5ef11345d2b57fc756f2f8aa60371284
-    git submodule update --init third-party/deep-jit third-party/magic_enum
-    CC=gcc-13 CXX=g++-13 MAX_JOBS=1 DG_USE_LOCAL_VERSION=1 DG_SKIP_BUILD=0 python3 setup.py bdist_wheel
-)
+cd build-dg
+git submodule update --init third-party/deep-jit third-party/magic_enum
+export CC=gcc-13 CXX=g++-13 MAX_JOBS=1
+TORCH_DEVICE_BACKEND_AUTOLOAD=0 python3 scripts/sglang_full/build_deepgemm.py . dist
+TORCH_DEVICE_BACKEND_AUTOLOAD=1 python3 scripts/sglang_full/verify_deepgemm.py . dist/sgl_deepgemm_ascend-*.whl
 ```

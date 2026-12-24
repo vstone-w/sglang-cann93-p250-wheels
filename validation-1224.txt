@@ -1,3 +1,5 @@
+Historical log for 79aead5 (deep-gemm e58ce71). See VALIDATION.md for the current full wheel.
+
 [plain]
 Successfully installed deep-gemm-0.1.6+e58ce71 deep-select-1.1.0+e90f113.20261222.63804 flash-mla-1.0.0+d19c68a tile-kernels-2.2.0
 Ran 9 tests in 0.435s

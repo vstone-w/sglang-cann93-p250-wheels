@@ -1,5 +1,7 @@
 # SGLang 昇腾离线 wheel · 1224
 
+本分支使用 #1283 的完整 DeepGEMM 打包方式，支持 MegaMoE 的 `shared_routed_post_scale` 和 `num_ai_cores` 参数。
+
 **Ascend 950 的 28 核和 32 核设备共用同一套 wheel。** FlashMLA 和 DeepGEMM 在算子内部读取当前设备的 Cube 核数。调用方使用相同的 API，无需按核数选择包或传入核数。
 
 ## 安装
@@ -17,7 +19,7 @@ bash install.sh
 | 包 | wheel 版本 | 来源 |
 | --- | --- | --- |
 | FlashMLA | `1.0.0+d19c68a` | 本次构建，稀疏注意力和融合路径按实际核数分配任务 |
-| DeepGEMM | `0.1.6+e58ce71` | 本次构建，JIT 区分 28 核和 32 核调度 |
+| sgl-deepgemm-ascend | `0.1.6+sgl.c9e670fb7ff9.torch2.13.0.full` | 完整 DeepGEMM，支持 FP4、FP8 和双量化输出 |
 | DeepSelect | `1.1.0+e90f113.20261222.63804` | 沿用已校验的通用包 |
 | TileKernels | `2.2.0` | 沿用已校验的通用包 |
 
@@ -30,6 +32,12 @@ bash install.sh --dry-run --cores 32
 bash install.sh --target "$PWD/site-1224"
 export PYTHONPATH="$PWD/site-1224${PYTHONPATH:+:$PYTHONPATH}"
 ```
+
+### 升级和依赖
+
+新版发行包名为 `sgl-deepgemm-ascend`，导入仍用 `import deep_gemm`。早期的 `deep-gemm` 也提供同名模块。请在全新环境中运行 `bash install.sh`，或用上方的 `--target` 方式安装到空目录并优先加载。检测到旧发行包时，脚本会阻止直接覆盖。`--force-reinstall` 只负责重装同名发行包。
+
+这四个 wheel 不包含 SGLang 和 Web 框架依赖。`dsv41-perf-1202` 的 HTTP 模块会导入 `orjson`，需由框架环境提供。本次服务使用 `orjson 3.11.4`，安装脚本不会安装它。
 
 ## 配套镜像和编译环境
 
@@ -57,12 +65,14 @@ swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.
 | 仓库 | 固定提交 | 用途 |
 | --- | --- | --- |
 | [vstone-w/FlashMLA](https://github.com/vstone-w/FlashMLA/tree/1224) | [`d19c68a0968f0588c8b4740d3c3ae7edfd20a934`](https://github.com/vstone-w/FlashMLA/commit/d19c68a0968f0588c8b4740d3c3ae7edfd20a934) | `1224` 构建源码，基于 `98cea92` |
-| [vstone-w/DeepGEMM-Ascend](https://github.com/vstone-w/DeepGEMM-Ascend/tree/1224) | [`e58ce71a5ef11345d2b57fc756f2f8aa60371284`](https://github.com/vstone-w/DeepGEMM-Ascend/commit/e58ce71a5ef11345d2b57fc756f2f8aa60371284) | `1224` 构建源码，包含 [`1b1409ad`](https://github.com/vstone-w/DeepGEMM-Ascend/commit/1b1409addfbec74221f8a5ee9892df48b5b3be38) 的 MegaMoE 调度 |
+| [vstone-w/DeepGEMM-Ascend-full](https://github.com/vstone-w/DeepGEMM-Ascend-full) | [`c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5`](https://github.com/vstone-w/DeepGEMM-Ascend-full/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) | 运行时识别 28 或 32 核，完整发行包 `sgl-deepgemm-ascend` |
+| [baimangmang3/DeepGEMM-Ascend-public #65](https://github.com/baimangmang3/DeepGEMM-Ascend-public/pull/65) | [`a86a44ca72e266bc5b4ad2605da2b48f22d038b8`](https://github.com/baimangmang3/DeepGEMM-Ascend-public/commit/a86a44ca72e266bc5b4ad2605da2b48f22d038b8) | 上游基线，含 28 核单机 EP8 MTE 和共享专家缩放 |
+| [sgl-project/sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) | [`19614cb2e01f0eed4bb78f1ead7aa442c267e07d`](https://github.com/sgl-project/sgl-kernel-npu/tree/19614cb2e01f0eed4bb78f1ead7aa442c267e07d/.github/scripts) | 采用该提交的完整版构建和验证脚本。镜像内的 `sgl_kernel_npu` 保持原版本 |
 | deepseek-ai/DeepJIT | [`18fe520b0473fc45d32d2f0e86923da707de19ab`](https://github.com/deepseek-ai/DeepJIT/commit/18fe520b0473fc45d32d2f0e86923da707de19ab) | DeepGEMM 子模块 `third-party/deep-jit` |
 | Neargye/magic_enum | [`b233b96e49d371bad00300f59b5ba581100b8745`](https://github.com/Neargye/magic_enum/commit/b233b96e49d371bad00300f59b5ba581100b8745) | DeepGEMM 子模块 `third-party/magic_enum` |
 | deepseek-ai/DeepSelect | [`e90f113014a2b8ad49082ecc4829c4511b1e9c13`](https://github.com/deepseek-ai/DeepSelect/commit/e90f113014a2b8ad49082ecc4829c4511b1e9c13) | wheel 版本内的 `e90f113` 与 [DeepInfer 子模块记录](https://github.com/deepseek-ai/DeepInfer/tree/cdd32f0ce5827ccdb817745d961d27c5353ec61e/vendor) 对应 |
 | deepseek-ai/TileKernels | [`370fc7fcc09a6f7ea04679ee65c9a9f3b50f4a18`](https://github.com/deepseek-ai/TileKernels/commit/370fc7fcc09a6f7ea04679ee65c9a9f3b50f4a18) | `2.2.0` 对照提交。wheel 未写入 commit，除自动生成的 `_version.py` 外，144 个 Python 文件逐一与该提交一致 |
-| [randgun/sglang](https://github.com/randgun/sglang/tree/dsv41-perf-1202) | [`fd5cd0a24dfc2b2a0323b6e0840e617220bb4769`](https://github.com/randgun/sglang/commit/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769) | `dsv41-perf-1202` 接口参考。安装脚本不修改 SGLang |
+| [randgun/sglang](https://github.com/randgun/sglang/tree/dsv41-perf-1202) | [`fd5cd0a24dfc2b2a0323b6e0840e617220bb4769`](https://github.com/randgun/sglang/commit/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769) | `dsv41-perf-1202` 服务验证。安装脚本不修改 SGLang |
 
 ## 运行时调度
 
@@ -72,10 +82,13 @@ swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.
 | `v41f_qkv_lora` | QKV-A 允许一核执行多个任务，Q-B 按完整列块循环分配 | 保留原 32 核排布 |
 | `v41f_wv_o_proj` | 28 个物理核覆盖 32 个逻辑分片，前 4 核各多处理一片 | 每个物理核负责一片 |
 | MegaMHC | 4 组 × 7 核，HC 每 16 行交错存放 | 8 组 × 4 核，HC 每 64 行交错存放 |
-| MegaMoE | 常规模式使用 28 核，低延迟模式默认使用 20 核 | 默认使用 32 核 |
+| MegaGate | 读取设备核数 | 读取设备核数 |
+| MegaMoE | 单机 EP8 MTE 常规模式 28 核，低延迟默认 20 核 | 默认 32 核，支持 URMA 和 POD 同步 |
 
-两种规格都直接运行投影融合内核。框架是否调用某个算子仍由框架的功能开关和调度逻辑决定。旧版本的 `patches/` 仅保留作历史参考，安装本分支无需应用这些补丁。
+单机 EP8 要求每个 rank 的设备核数一致。28 核的 MegaMoE 使用 MTE。URMA 和 POD 同步仍要求 32 核。
+
+算子支持两种核数，框架决定是否调用对应算子。性能分支 `fd5cd0a` 的 [QKV、WV/O](https://github.com/randgun/sglang/blob/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769/python/sglang/srt/models/deepseek_v4.py#L1908) 和 [MegaMHC](https://github.com/randgun/sglang/blob/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769/python/sglang/srt/models/deepseek_v4_mhc.py#L956) 仍有 32 核条件。28 核融合内核由单算子直接调用验证。`patches/` 和 `MEGAMHC.md` 记录旧版实验，请勿应用到本版本。
 
 ## 验证范围
 
-[单算子结果与复现步骤](VALIDATION.md) 包含各用例的输入规模、参考结果和编译检查。28 核使用 Ascend 950DT 9572 实卡。32 核已做调度覆盖测试和 DeepGEMM 离线编译、链接检查，尚未做 32 核实卡精度或性能测试。本次未启动 SGLang 整机服务，也未验证 curl 和多卡通信。
+28 核 Ascend 950DT 9572 八卡服务已通过两条 curl 检查。32 核通过离线编译、链接检查，服务结果待确认。 [实测记录与复现命令](VALIDATION.md)

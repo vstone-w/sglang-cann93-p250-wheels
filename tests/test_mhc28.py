@@ -11,7 +11,7 @@ class MegaMHC28(unittest.TestCase):
         dst, _ = next(
             (p, h)
             for p, h in install.select_wheels(install.WHEELS, cores)
-            if p.name.startswith("deep_gemm-")
+            if p.name.startswith("sgl_deepgemm_ascend-")
         )
         with zipfile.ZipFile(dst) as archive:
             return tuple(

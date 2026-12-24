@@ -26,7 +26,7 @@ if args.output:
     src = args.output
     src.mkdir(parents=True, exist_ok=False)
 else:
-    src = P(tempfile.mkdtemp(prefix="dg-1224-"))
+    src = P(tempfile.mkdtemp(prefix="dg-full-"))
 print("Compiler output", src, flush=True)
 home = P(os.environ["ASCEND_HOME_PATH"])
 
@@ -37,7 +37,7 @@ def comp(name, macro, header, target):
     path.write_text(code)
     flags = [
         "bisheng",
-        "-O2",
+        "-O3" if name.startswith("mhc_") else "-O2",
         "--npu-arch=dav-3510",
         "--cce-aicore-only",
         "-mllvm",
@@ -88,10 +88,15 @@ for cores in (28, 32):
             "experimental/v41f_wv_o_proj",
             f"experimental::v41f_wv_o_proj_kernel<{bm}, {str(single and cores == 32).lower()}, {cores}>",
         )
+    # K, norm H, coefficient stages, row-major SF4 / SF8, BF16 / FP8 / FP4,
+    # epilogue M, mix-on-tail, block M, split norm and quant, full rows.
     for tag, params in [
-        ("bf16", "20480,1024,1,false,true,false,8,true,32,false,false"),
-        ("both", "20480,1024,1,true,true,true,8,true,32,true,false"),
-        ("chunk", "20480,1280,8,false,true,false,16,false,32,false,false"),
+        ("bf16", "20480,1024,1,false,false,true,false,false,8,true,32,false,false"),
+        ("bf16fp8", "20480,1024,1,false,true,true,true,false,8,true,32,true,false"),
+        ("fp4", "20480,1024,1,true,false,false,false,true,8,true,32,false,false"),
+        ("dual", "20480,1024,1,false,false,true,true,true,8,true,32,true,false"),
+        ("fp8fp4", "20480,1024,1,true,true,false,true,true,8,true,32,false,false"),
+        ("chunk", "20480,1280,8,false,false,true,true,true,16,false,32,false,false"),
     ]:
         errors += comp(
             f"mhc_{cores}_{tag}",
@@ -99,5 +104,5 @@ for cores in (28, 32):
             "mega_mhc",
             f"mega_mhc::mega_mhc_kernel<{params}>",
         )
-print("compiled", 24 - errors, "of 24", flush=True)
+print("compiled", 30 - errors, "of 30", flush=True)
 sys.exit(int(errors != 0))

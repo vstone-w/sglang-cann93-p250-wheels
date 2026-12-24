@@ -38,7 +38,7 @@ class InstallTests(unittest.TestCase):
             items = install.select_wheels(install.WHEELS, n)
             selected[n] = {f.name.split("-")[0]: (f, sha) for f, sha in items}
             self.assertEqual(
-                set(selected[n]), {"deep_select", "tile_kernels", "flash_mla", "deep_gemm"}
+                set(selected[n]), {"deep_select", "tile_kernels", "flash_mla", "sgl_deepgemm_ascend"}
             )
             for name in install.PACKAGES:
                 self.assertEqual(selected[n][name][0].parent, install.WHEELS)
@@ -60,7 +60,14 @@ class InstallTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 install.select_wheels(root, 32)
 
-    def test_automatic_install_selects_common_bundle(self):
+    def test_legacy_install_requires_isolation(self):
+        with mock.patch.object(install.metadata, "distribution", return_value=SimpleNamespace(version="0.1.6")):
+            with self.assertRaisesRegex(RuntimeError, "deep-gemm"):
+                install.check_legacy_provider(None)
+            install.check_legacy_provider(Path("new-directory"))
+
+    @mock.patch.object(install.metadata, "distribution", side_effect=install.metadata.PackageNotFoundError)
+    def test_automatic_install_selects_common_bundle(self, _dist):
         for n in install.PROFILES:
             with self.subTest(cores=n), mock.patch("sys.argv", ["install.py"]), \
                     mock.patch.object(install, "current_machine", return_value=n), \
