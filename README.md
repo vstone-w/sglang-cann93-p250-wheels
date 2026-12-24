@@ -4,7 +4,7 @@
 
 **Ascend 950 的 28 核和 32 核设备共用同一套 wheel。** FlashMLA 和 DeepGEMM 在算子内部读取当前设备的 Cube 核数。调用方使用相同的 API，无需按核数选择包或传入核数。
 
-`install.sh` 默认安装 `c9e670f` 版 DeepGEMM。需要复现 #1283 的 `a86a44c` 预览版时，请从[独立归档（aarch64 / x86_64）](archive/deepgemm-1283/)手动安装。两个版本共用 `deep_gemm` 导入名，请分环境使用。
+`install.sh` 默认安装 AArch64 整套依赖。只需要 DeepGEMM 时可按 CPU 架构下载 [aarch64 或 x86_64 独立包](archive/deepgemm-1283/)，两者和默认包都使用 `c9e670f`。
 
 ## 安装
 
@@ -71,7 +71,7 @@ swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.
 | [vstone-w/FlashMLA](https://github.com/vstone-w/FlashMLA/tree/1224) | [`d19c68a0968f0588c8b4740d3c3ae7edfd20a934`](https://github.com/vstone-w/FlashMLA/commit/d19c68a0968f0588c8b4740d3c3ae7edfd20a934) | `1224` 构建源码，基于 `98cea92` |
 | [AkiYangDev/DeepGEMM-Ascend](https://github.com/AkiYangDev/DeepGEMM-Ascend/tree/sglang/p250-1224) | [`c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) | 运行时识别 28 或 32 核，完整发行包 `sgl-deepgemm-ascend` |
 | [baimangmang3/DeepGEMM-Ascend-public #65](https://github.com/baimangmang3/DeepGEMM-Ascend-public/pull/65) | [`a86a44ca72e266bc5b4ad2605da2b48f22d038b8`](https://github.com/baimangmang3/DeepGEMM-Ascend-public/commit/a86a44ca72e266bc5b4ad2605da2b48f22d038b8) | 上游基线，含 28 核单机 EP8 MTE 和共享专家缩放 |
-| [sgl-project/sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) | [`19614cb2e01f0eed4bb78f1ead7aa442c267e07d`](https://github.com/sgl-project/sgl-kernel-npu/tree/19614cb2e01f0eed4bb78f1ead7aa442c267e07d/.github/scripts) | 采用该提交的完整版构建和验证脚本。镜像内的 `sgl_kernel_npu` 保持原版本 |
+| [sgl-project/sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) | [`d8c01f099439b327ccf9fd8291f040ef0831d267`](https://github.com/sgl-project/sgl-kernel-npu/tree/d8c01f099439b327ccf9fd8291f040ef0831d267/.github/scripts) | 流水线固定 `c9e670f`。完整包构建和验证脚本与初次出包的 `19614cb` 相同 |
 | deepseek-ai/DeepJIT | [`18fe520b0473fc45d32d2f0e86923da707de19ab`](https://github.com/deepseek-ai/DeepJIT/commit/18fe520b0473fc45d32d2f0e86923da707de19ab) | DeepGEMM 子模块 `third-party/deep-jit` |
 | Neargye/magic_enum | [`b233b96e49d371bad00300f59b5ba581100b8745`](https://github.com/Neargye/magic_enum/commit/b233b96e49d371bad00300f59b5ba581100b8745) | DeepGEMM 子模块 `third-party/magic_enum` |
 | deepseek-ai/DeepSelect | [`e90f113014a2b8ad49082ecc4829c4511b1e9c13`](https://github.com/deepseek-ai/DeepSelect/commit/e90f113014a2b8ad49082ecc4829c4511b1e9c13) | wheel 版本内的 `e90f113` 与 [DeepInfer 子模块记录](https://github.com/deepseek-ai/DeepInfer/tree/cdd32f0ce5827ccdb817745d961d27c5353ec61e/vendor) 对应 |
