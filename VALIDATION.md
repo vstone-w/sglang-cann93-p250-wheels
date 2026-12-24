@@ -31,7 +31,7 @@ curl --fail --noproxy '*' http://127.0.0.1:36053/v1/chat/completions \
 
 ## 28 核单算子与双规格离线验证
 
-测试源码 [`c9e670fb7ff9`](https://github.com/vstone-w/DeepGEMM-Ascend-full/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) 与分发包源码一致。28 核实机使用首轮构建，SHA-256 为 `96b4d3ca110f0f9b01512651e388b97da20394d4102823428af808973463707d`。为去除编译器记录的本机绝对路径，在同一镜像的通用目录重新构建。两个包的 Python 文件和全部 49 个 DeepGEMM JIT 头文件逐字节相同，原生扩展及其 RECORD 不同。分发包 SHA-256 为 `e6a273cb5985dcd45c62934fad6ff2f948cb013d8768a2a4ab6c151db4131b5a`。重编包已通过独立安装、导入、原生接口及头文件校验。
+测试源码 [`c9e670fb7ff9`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) 与分发包源码一致。28 核实机使用首轮构建，SHA-256 为 `96b4d3ca110f0f9b01512651e388b97da20394d4102823428af808973463707d`。为去除编译器记录的本机绝对路径，在同一镜像的通用目录重新构建。两个包的 Python 文件和全部 49 个 DeepGEMM JIT 头文件逐字节相同，原生扩展及其 RECORD 不同。分发包 SHA-256 为 `e6a273cb5985dcd45c62934fad6ff2f948cb013d8768a2a4ab6c151db4131b5a`。重编包已通过独立安装、导入、原生接口及头文件校验。
 
 | 位置 | 内容 | 检查结果 |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Ascend 950DT 9582 使用 [1224 分发包](wheels/SHA256SUMS)。`bash install.sh 
 
 ### EP8 共享专家测试未完成
 
-同机 8 卡，384 个路由专家、1 个共享专家、top-6。计划在每个 rank 上分别使用 1 行和 64 行输入。默认 UBMEM 层在 [HcclChannelAcquire](https://github.com/vstone-w/DeepGEMM-Ascend-full/blob/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5/csrc/backends/hccl.hpp#L132-L156) 返回错误码 9（超时）。使用 `DG_EP8_NETWORK_LAYER_INDEX=0` 和 `HCCL_CONNECT_TIMEOUT=120` 复测时，日志显示每个 rank 的 32 条 AIV 通道仍在连接。测试结束前没有得到可比对的 EP8 输出。这些尝试不计入上面的 29 项。该设备上的结果不能推断其他 32 核机器的网络拓扑或精度。
+同机 8 卡，384 个路由专家、1 个共享专家、top-6。计划在每个 rank 上分别使用 1 行和 64 行输入。默认 UBMEM 层在 [HcclChannelAcquire](https://github.com/AkiYangDev/DeepGEMM-Ascend/blob/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5/csrc/backends/hccl.hpp#L132-L156) 返回错误码 9（超时）。使用 `DG_EP8_NETWORK_LAYER_INDEX=0` 和 `HCCL_CONNECT_TIMEOUT=120` 复测时，日志显示每个 rank 的 32 条 AIV 通道仍在连接。测试结束前没有得到可比对的 EP8 输出。这些尝试不计入上面的 29 项。该设备上的结果不能推断其他 32 核机器的网络拓扑或精度。
 
 ## 复现算子检查
 
@@ -76,7 +76,7 @@ source /usr/local/Ascend/cann/set_env.sh
 source /usr/local/Ascend/nnal/atb/set_env.sh
 export TORCH_USE_RTLD_GLOBAL=1 ASCEND_RT_VISIBLE_DEVICES=0
 export LD_LIBRARY_PATH="/usr/local/Ascend/driver/lib64/driver:/usr/local/Ascend/driver/lib64/common:/usr/local/Ascend/driver/lib64:$LD_LIBRARY_PATH"
-git clone https://github.com/vstone-w/DeepGEMM-Ascend-full.git build-dg
+git clone --branch sglang/p250-1224 https://github.com/AkiYangDev/DeepGEMM-Ascend.git build-dg
 git -C build-dg checkout --detach c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5
 for op in mhc gate qkv wv; do python3 build-dg/tests/check_full_ascend.py "$op"; done
 for op in prefill decode fused_prefill fused_decode; do python3 tools/check_1224.py "$op"; done

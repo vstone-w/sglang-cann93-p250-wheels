@@ -2,7 +2,7 @@
 
 本目录归档 [#1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) 的两个完整预览包，版本为 `0.1.6+sgl.a86a44ca72e2.torch2.13.0.full`。它们与[首发文件](https://github.com/AkiYangDev/sgl-kernel-npu/releases/tag/deepgemm-1283-a86a44c-torch2.13.0-full) 的 SHA-256 一致。
 
-**按主机 CPU 架构选包**，在容器内用 `uname -m` 查看。两个包都导入为 `deep_gemm`。需要 28 核 MegaMHC 时请用 [1224 分支](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224) 的 `c9e670f` 版本。本目录的 `a86a44c` 支持 28 核单机 EP8 MegaMoE，[MegaMHC 仍要求 32 核](https://github.com/baimangmang3/DeepGEMM-Ascend-public/blob/a86a44ca72e266bc5b4ad2605da2b48f22d038b8/csrc/jit_kernels/mega_mhc.hpp#L69-L71)。
+**按主机 CPU 架构选包**，在容器内用 `uname -m` 查看。两个包都导入为 `deep_gemm`。两版都支持 MegaMoE 共享专家融合和可选的路由后置加权。需要在 28 核设备上运行 MegaMHC 或 V4.1 融合投影时，请用 [1224 分支](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224) 的 AArch64 默认包（[源码 `c9e670f`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5)）。本目录的 `a86a44c` 支持 28 核单机 EP8 MegaMoE，[MegaMHC 仍要求 32 核](https://github.com/baimangmang3/DeepGEMM-Ascend-public/blob/a86a44ca72e266bc5b4ad2605da2b48f22d038b8/csrc/jit_kernels/mega_mhc.hpp#L69-L71)。
 
 | Linux 主机 | 下载 | 已验证 |
 | --- | --- | --- |

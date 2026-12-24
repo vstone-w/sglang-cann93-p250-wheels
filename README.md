@@ -1,6 +1,6 @@
 # SGLang 昇腾离线 wheel · 1224
 
-本分支使用 [sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) 的完整 DeepGEMM 打包方式，支持 MegaMoE 的 `shared_routed_post_scale` 和 `num_ai_cores` 参数。
+本分支使用 [sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) 的完整 DeepGEMM 打包方式，包含 [MegaMoE 共享专家融合](https://github.com/AkiYangDev/DeepGEMM-Ascend/blob/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5/deep_gemm/mega/inference.py#L229-L285)，支持可选的路由后置加权（`shared_routed_post_scale`）和核数配置（`num_ai_cores`）。
 
 **Ascend 950 的 28 核和 32 核设备共用同一套 wheel。** FlashMLA 和 DeepGEMM 在算子内部读取当前设备的 Cube 核数。调用方使用相同的 API，无需按核数选择包或传入核数。
 
@@ -64,10 +64,12 @@ swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.
 
 ## 源码与提交
 
+`sglang/p250-1224` 保存了 [vstone-w 的原始提交](https://github.com/vstone-w/DeepGEMM-Ascend-full/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5)，提交号和源码均相同。该提交在 [DeepGEMM #65](https://github.com/baimangmang3/DeepGEMM-Ascend-public/pull/65) 的 `a86a44c` 上为 MegaMHC、`v41f_qkv_lora` 和 `v41f_wv_o_proj` 增加了 28/32 核调度。
+
 | 仓库 | 固定提交 | 用途 |
 | --- | --- | --- |
 | [vstone-w/FlashMLA](https://github.com/vstone-w/FlashMLA/tree/1224) | [`d19c68a0968f0588c8b4740d3c3ae7edfd20a934`](https://github.com/vstone-w/FlashMLA/commit/d19c68a0968f0588c8b4740d3c3ae7edfd20a934) | `1224` 构建源码，基于 `98cea92` |
-| [vstone-w/DeepGEMM-Ascend-full](https://github.com/vstone-w/DeepGEMM-Ascend-full) | [`c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5`](https://github.com/vstone-w/DeepGEMM-Ascend-full/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) | 运行时识别 28 或 32 核，完整发行包 `sgl-deepgemm-ascend` |
+| [AkiYangDev/DeepGEMM-Ascend](https://github.com/AkiYangDev/DeepGEMM-Ascend/tree/sglang/p250-1224) | [`c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) | 运行时识别 28 或 32 核，完整发行包 `sgl-deepgemm-ascend` |
 | [baimangmang3/DeepGEMM-Ascend-public #65](https://github.com/baimangmang3/DeepGEMM-Ascend-public/pull/65) | [`a86a44ca72e266bc5b4ad2605da2b48f22d038b8`](https://github.com/baimangmang3/DeepGEMM-Ascend-public/commit/a86a44ca72e266bc5b4ad2605da2b48f22d038b8) | 上游基线，含 28 核单机 EP8 MTE 和共享专家缩放 |
 | [sgl-project/sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) | [`19614cb2e01f0eed4bb78f1ead7aa442c267e07d`](https://github.com/sgl-project/sgl-kernel-npu/tree/19614cb2e01f0eed4bb78f1ead7aa442c267e07d/.github/scripts) | 采用该提交的完整版构建和验证脚本。镜像内的 `sgl_kernel_npu` 保持原版本 |
 | deepseek-ai/DeepJIT | [`18fe520b0473fc45d32d2f0e86923da707de19ab`](https://github.com/deepseek-ai/DeepJIT/commit/18fe520b0473fc45d32d2f0e86923da707de19ab) | DeepGEMM 子模块 `third-party/deep-jit` |
