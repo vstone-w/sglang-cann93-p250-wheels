@@ -2,7 +2,7 @@
 
 ## DeepGEMM 独立包 · CANN 9.2 / 9.3 共用
 
-**[下载 ARM64 共用 wheel](https://raw.githubusercontent.com/vstone-w/sglang-cann93-p250-wheels/1224/archive/deepgemm-1283/sgl_deepgemm_ascend-0.1.6%2Bsgl.e6f54c1d3b4e.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_aarch64.whl)** · [校验、安装与实测记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224/archive/deepgemm-1283)
+**[下载 ARM64 共用 wheel](https://raw.githubusercontent.com/vstone-w/sglang-cann93-p250-wheels/1224/wheels/sgl_deepgemm_ascend-0.1.6%2Bsgl.e6f54c1d3b4e.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_aarch64.whl)** · [校验、安装与实测记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224/archive/deepgemm-1283)
 
 适用于 Ascend 950、Linux aarch64、Python 3.12 和 PyTorch 2.13.0。同一个文件已在 CANN 9.2.0 和 9.3.0.P250 上通过 MegaGate 和八卡共享专家 MegaMoE 精度验证。共用包基于 [`e6f54c1`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3)，仅省去 9.2 缺少的 `batched_syrk`。
 
