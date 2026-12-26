@@ -1,24 +1,18 @@
 # SGLang 昇腾离线 wheel · 1224
 
-## DeepGEMM 独立包 · CANN 9.2 / 9.3 共用
+## Ascend 950 · ARM64 四个算子包
 
-**[下载 ARM64 共用 wheel](https://raw.githubusercontent.com/vstone-w/sglang-cann93-p250-wheels/1224/wheels/sgl_deepgemm_ascend-0.1.6%2Bsgl.e6f54c1d3b4e.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_aarch64.whl)** · [校验、安装与实测记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224/archive/deepgemm-1283)
+**[下载四个 wheel 并查看 SHA-256](wheels/README.md)** · [DeepGEMM 独立包和实测记录](archive/deepgemm-1283/README.md)
 
-适用于 Ascend 950、Linux aarch64、Python 3.12 和 PyTorch 2.13.0。同一个文件已在 CANN 9.2.0 和 9.3.0.P250 上通过 MegaGate 和八卡共享专家 MegaMoE 精度验证。共用包基于 [`e6f54c1`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3)，仅省去 9.2 缺少的 `batched_syrk`。
+`bash install.sh` 安装 DeepSelect、FlashMLA、TileKernels 和 DeepGEMM。默认 DeepGEMM 使用 [`e6f54c1`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3) 的 `cann92.nosyrk` 构建，适用于 CANN 9.2.0 和 9.3.0.P250。CANN 9.2 缺少 `aclnnGemmSyrk`，共用包省去了 `batched_syrk`。需要该接口的 CANN 9.3 用户请使用[归档完整版](archive/deepgemm-1283/README.md)，同一环境只安装一个 DeepGEMM 包。
 
-跨版本验证仅覆盖这个独立包。下方的 `install.sh` 仍按 CANN 9.3.0.P250 安装整套依赖。
-
-## 1224 版整套依赖 · CANN 9.3.0.P250
-
-本分支使用 [sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) 的完整 DeepGEMM 打包方式，包含 [MegaMoE 共享专家融合](https://github.com/AkiYangDev/DeepGEMM-Ascend/blob/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5/deep_gemm/mega/inference.py#L229-L285)，支持可选的路由后置加权（`shared_routed_post_scale`）和核数配置（`num_ai_cores`）。
+DeepGEMM 支持 [MegaMoE 共享专家融合](https://github.com/AkiYangDev/DeepGEMM-Ascend/blob/e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3/deep_gemm/mega/inference.py)，可通过 `shared_routed_post_scale` 配置路由后置加权。
 
 **Ascend 950 的 28 核和 32 核设备共用同一套 wheel。** FlashMLA 和 DeepGEMM 在算子内部读取当前设备的 Cube 核数。调用方使用相同的 API，无需按核数选择包或传入核数。
 
-`install.sh` 默认安装 AArch64 整套依赖。需要单独安装 1224 完整版 DeepGEMM 时可按 CPU 架构下载 [aarch64 或 x86_64 独立包](archive/deepgemm-1283/)，两者和默认包都使用 `c9e670f`。
-
 ## 安装
 
-在已映射 NPU 和驱动的配套容器里执行。私有仓库需要 GitHub 读取权限。离线环境可以复制此分支的完整目录。
+在已映射 NPU 和驱动的 Linux AArch64 容器中执行。需要 CPython 3.12、PyTorch 2.13.0 和配套的 torch_npu 2.13。请先准备 `apache-tvm-ffi==0.1.12` 和 `tilelang==0.1.15`，见[依赖安装与检查](wheels/README.md#安装与检查)。离线环境可以复制此分支的完整目录。
 
 ```bash
 git clone --depth 1 --branch 1224 https://github.com/vstone-w/sglang-cann93-p250-wheels.git
@@ -26,12 +20,12 @@ cd sglang-cann93-p250-wheels
 bash install.sh
 ```
 
-脚本检测可见设备的 `cube_core_num`，核对 [SHA-256 清单](wheels/SHA256SUMS)，再用当前 Python 的 pip 安装以下四个包。使用 `--no-index --no-deps --force-reinstall --require-hashes`，会替换同名包，保留镜像已有的 PyTorch、CANN 和其他依赖。无可见 NPU 或可见设备规格不一致时，请先检查映射或设置 `ASCEND_RT_VISIBLE_DEVICES`。可通过 `PYTHON=/path/to/python3.12 bash install.sh` 指定解释器。
+脚本检测可见设备的 `cube_core_num`，核对 [SHA-256 清单](wheels/README.md#sha-256)，再用当前 Python 的 pip 安装以下四个包。使用 `--no-index --no-deps --force-reinstall --require-hashes`，会替换同名包，保留镜像已有的 PyTorch、CANN 和其他依赖。无可见 NPU 或可见设备规格不一致时，请先检查映射或设置 `ASCEND_RT_VISIBLE_DEVICES`。可通过 `PYTHON=/path/to/python3.12 bash install.sh` 指定解释器。
 
 | 包 | wheel 版本 | 来源 |
 | --- | --- | --- |
 | FlashMLA | `1.0.0+d19c68a` | 本次构建，稀疏注意力和融合路径按实际核数分配任务 |
-| sgl-deepgemm-ascend | `0.1.6+sgl.c9e670fb7ff9.torch2.13.0.full` | 完整 DeepGEMM，支持 FP4、FP8 和双量化输出 |
+| sgl-deepgemm-ascend | `0.1.6+sgl.e6f54c1d3b4e.torch2.13.0.cann92.nosyrk` | CANN 9.2 / 9.3 共用，含 MegaGate、MegaMHC 和 MegaMoE |
 | DeepSelect | `1.1.0+e90f113.20261222.63804` | 沿用已校验的通用包 |
 | TileKernels | `2.2.0` | 沿用已校验的通用包 |
 
@@ -49,9 +43,11 @@ export PYTHONPATH="$PWD/site-1224${PYTHONPATH:+:$PYTHONPATH}"
 
 新版发行包名为 `sgl-deepgemm-ascend`，导入仍用 `import deep_gemm`。早期的 `deep-gemm` 也提供同名模块。请在全新环境中运行 `bash install.sh`，或用上方的 `--target` 方式安装到空目录并优先加载。检测到旧发行包时，脚本会阻止直接覆盖。`--force-reinstall` 只负责重装同名发行包。
 
-这四个 wheel 不包含 SGLang 和 Web 框架依赖。`dsv41-perf-1202` 的 HTTP 模块会导入 `orjson`，需由框架环境提供。本次服务使用 `orjson 3.11.4`，安装脚本不会安装它。
+这四个 wheel 不包含 SGLang 和 Web 框架依赖。`dsv41-perf-1202` 的 HTTP 模块会导入 `orjson`，需由框架环境提供。历史 P250 服务验证使用 `orjson 3.11.4`，安装脚本不会安装它。
 
 ## 配套镜像和编译环境
+
+共用版 DeepGEMM 的测试环境见[跨版本验证记录](archive/deepgemm-1283/README.md)。下表记录 1224 版原有 P250 构建环境。
 
 ```text
 swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.3.0.P250-950-20261223
@@ -74,14 +70,14 @@ swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.
 
 ## 源码与提交
 
-`sglang/p250-1224` 保存了 [vstone-w 的原始提交](https://github.com/vstone-w/DeepGEMM-Ascend-full/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5)，提交号和源码均相同。该提交在 [DeepGEMM #65](https://github.com/baimangmang3/DeepGEMM-Ascend-public/pull/65) 的 `a86a44c` 上为 MegaMHC、`v41f_qkv_lora` 和 `v41f_wv_o_proj` 增加了 28/32 核调度。
+默认 DeepGEMM 继承了 [`c9e670f`](https://github.com/vstone-w/DeepGEMM-Ascend-full/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) 的 MegaMHC、`v41f_qkv_lora` 和 `v41f_wv_o_proj` 双规格调度，并更新了单机 EP8 通信选择。
 
 | 仓库 | 固定提交 | 用途 |
 | --- | --- | --- |
 | [vstone-w/FlashMLA](https://github.com/vstone-w/FlashMLA/tree/1224) | [`d19c68a0968f0588c8b4740d3c3ae7edfd20a934`](https://github.com/vstone-w/FlashMLA/commit/d19c68a0968f0588c8b4740d3c3ae7edfd20a934) | `1224` 构建源码，基于 `98cea92` |
-| [AkiYangDev/DeepGEMM-Ascend](https://github.com/AkiYangDev/DeepGEMM-Ascend/tree/sglang/p250-1224) | [`c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/c9e670fb7ff92e1be6aaf1075f301b6ae701d6e5) | 运行时识别 28 或 32 核，完整发行包 `sgl-deepgemm-ascend` |
+| [AkiYangDev/DeepGEMM-Ascend](https://github.com/AkiYangDev/DeepGEMM-Ascend/tree/e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3) | [`e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3) | `sgl-deepgemm-ascend` 共用版源码 |
 | [baimangmang3/DeepGEMM-Ascend-public #65](https://github.com/baimangmang3/DeepGEMM-Ascend-public/pull/65) | [`a86a44ca72e266bc5b4ad2605da2b48f22d038b8`](https://github.com/baimangmang3/DeepGEMM-Ascend-public/commit/a86a44ca72e266bc5b4ad2605da2b48f22d038b8) | 上游基线，含 28 核单机 EP8 MTE 和共享专家缩放 |
-| [sgl-project/sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) | [`d8c01f099439b327ccf9fd8291f040ef0831d267`](https://github.com/sgl-project/sgl-kernel-npu/tree/d8c01f099439b327ccf9fd8291f040ef0831d267/.github/scripts) | 流水线固定 `c9e670f`。完整包构建和验证脚本与初次出包的 `19614cb` 相同 |
+| [sgl-project/sgl-kernel-npu #1283](https://github.com/sgl-project/sgl-kernel-npu/pull/1283) | [`273453ca96750625a90fe17df45e3846b8bae4ff`](https://github.com/sgl-project/sgl-kernel-npu/blob/273453ca96750625a90fe17df45e3846b8bae4ff/.github/scripts/build_deepgemm.py) | 共用版构建脚本 |
 | deepseek-ai/DeepJIT | [`18fe520b0473fc45d32d2f0e86923da707de19ab`](https://github.com/deepseek-ai/DeepJIT/commit/18fe520b0473fc45d32d2f0e86923da707de19ab) | DeepGEMM 子模块 `third-party/deep-jit` |
 | Neargye/magic_enum | [`b233b96e49d371bad00300f59b5ba581100b8745`](https://github.com/Neargye/magic_enum/commit/b233b96e49d371bad00300f59b5ba581100b8745) | DeepGEMM 子模块 `third-party/magic_enum` |
 | deepseek-ai/DeepSelect | [`e90f113014a2b8ad49082ecc4829c4511b1e9c13`](https://github.com/deepseek-ai/DeepSelect/commit/e90f113014a2b8ad49082ecc4829c4511b1e9c13) | wheel 版本内的 `e90f113` 与 [DeepInfer 子模块记录](https://github.com/deepseek-ai/DeepInfer/tree/cdd32f0ce5827ccdb817745d961d27c5353ec61e/vendor) 对应 |
@@ -99,10 +95,10 @@ swr.cn-southwest-2.myhuaweicloud.com/base_image/dockerhub/lmsysorg/sglang:cann9.
 | MegaGate | 读取设备核数 | 读取设备核数 |
 | MegaMoE | 单机 EP8 MTE 常规模式 28 核，低延迟默认 20 核 | 默认 32 核，支持 URMA 和 POD 同步 |
 
-单机 EP8 要求每个 rank 的设备核数一致。28 核的 MegaMoE 使用 MTE。URMA 和 POD 同步仍要求 32 核。
+单机 EP8 要求每个 rank 的设备核数一致。28 核使用 MTE。32 核的单层 HCCL 网络在自动模式下使用 MTE，显式请求低延迟模式时需要 URMA。
 
 算子支持两种核数，框架决定是否调用对应算子。性能分支 `fd5cd0a` 的 [QKV、WV/O](https://github.com/randgun/sglang/blob/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769/python/sglang/srt/models/deepseek_v4.py#L1908) 和 [MegaMHC](https://github.com/randgun/sglang/blob/fd5cd0a24dfc2b2a0323b6e0840e617220bb4769/python/sglang/srt/models/deepseek_v4_mhc.py#L956) 仍有 32 核条件。28 核融合内核由单算子直接调用验证。`patches/` 和 `MEGAMHC.md` 记录旧版实验，请勿应用到本版本。
 
 ## 验证范围
 
-28 核 Ascend 950DT 9572 八卡 DSpark 服务通过两条 curl 检查。32 核 Ascend 950DT 9582 使用分发包，通过 29 项单卡检查。EP8 共享专家测试停在建链阶段，尚无精度结论。32 核仅做算子测试，未启动模型服务。 [实测记录与复现命令](VALIDATION.md)
+默认共用版 `e6f54c1` 的 [MegaGate 和 EP8 共享专家 MegaMoE 精度记录](archive/deepgemm-1283/README.md)覆盖 CANN 9.2 和 9.3。此前 28 核 DSpark 服务和 32 核单卡算子使用 `c9e670f` 完整版，见[历史验证记录](VALIDATION.md)。

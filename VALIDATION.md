@@ -1,4 +1,6 @@
-# 1224 完整版验证
+# 1224 历史验证 · CANN 9.3.0.P250 完整版
+
+本文记录 DeepGEMM `c9e670f` 完整版的测试。当前 `install.sh` 使用 `e6f54c1` 共用版，其验证范围见[共用版记录](archive/deepgemm-1283/README.md)。
 
 ## SGLang 性能分支
 
@@ -46,7 +48,7 @@ curl --fail --noproxy '*' http://127.0.0.1:36053/v1/chat/completions \
 
 ## 32 核实卡验证
 
-Ascend 950DT 9582 使用 [1224 分发包](wheels/SHA256SUMS)。`bash install.sh --target` 自动识别 8 张卡均为 32 个 Cube 核，4 个发行包通过校验并加载到独立目录。`deep_gemm.get_num_sms()` 和 `torch.npu.get_device_properties(0).cube_core_num` 均为 32。此次只运行算子，未加载模型、启动 SGLang 或做压测。可查看[逐项结果](validation-32.txt)。
+Ascend 950DT 9582 使用 [当时的 1224 分发包](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/27e75ff0cee37f7ae7a20aead55d13f15c1b0f33/wheels)。`bash install.sh --target` 自动识别 8 张卡均为 32 个 Cube 核，4 个发行包通过校验并加载到独立目录。`deep_gemm.get_num_sms()` 和 `torch.npu.get_device_properties(0).cube_core_num` 均为 32。此次只运行算子，未加载模型、启动 SGLang 或做压测。可查看[逐项结果](validation-32.txt)。
 
 | 算子 | 输入和执行路径 | 通过数 | 最大报告差异 |
 | --- | --- | ---: | ---: |
@@ -68,7 +70,7 @@ Ascend 950DT 9582 使用 [1224 分发包](wheels/SHA256SUMS)。`bash install.sh 
 
 ## 复现算子检查
 
-先按 [README](README.md) 安装。在 wheel 仓库根目录执行以下命令，`ASCEND_RT_VISIBLE_DEVICES` 选择一张空闲卡。运行时从已安装的包导入 `deep_gemm`。
+要复现上述结果，请先检出 [原始四包版本](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/27e75ff0cee37f7ae7a20aead55d13f15c1b0f33)，在该版本中执行 `bash install.sh`。在 wheel 仓库根目录执行以下命令，`ASCEND_RT_VISIBLE_DEVICES` 选择一张空闲卡。运行时从已安装的包导入 `deep_gemm`。
 
 ```bash
 set -e

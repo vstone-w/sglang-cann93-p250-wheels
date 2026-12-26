@@ -43,11 +43,41 @@ class InstallTests(unittest.TestCase):
             for name in install.PACKAGES:
                 self.assertEqual(selected[n][name][0].parent, install.WHEELS)
         self.assertEqual(selected[28], selected[32])
+        wheel = selected[28]["sgl_deepgemm_ascend"][0]
+        self.assertIn(".cann92.nosyrk-", wheel.name)
+        self.assertEqual(
+            {path for path, _ in items}, set(install.WHEELS.glob("*.whl"))
+        )
+
+    def test_readme_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            line = "a" * 64 + "  pkg-1+abc.whl"
+            block = f"```sha256\n{line}\n```\n"
+            doc = root / "README.md"
+            doc.write_text(f"# Wheels\n\n```bash\nls\n```\n\n{block}\nMore text\n")
+            self.assertEqual(install.checksum_lines(root), [line])
+            for invalid in ("# Wheels", block + block, block.removesuffix("```\n")):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    doc.write_text(invalid)
+                    install.checksum_lines(root)
+
+    def test_missing_or_duplicate_entry_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tile_kernels-1.whl").write_bytes(b"data")
+            line = hashlib.sha256(b"data").hexdigest() + "  tile_kernels-1.whl\n"
+            for count in (1, 2):
+                with self.subTest(count=count), self.assertRaises(ValueError):
+                    (root / "README.md").write_text(f"```sha256\n{line * count}```\n")
+                    install.select_wheels(root, 28)
 
     def test_old_profile_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "SHA256SUMS").write_text("0" * 64 + "  aic28/deep_gemm-1.whl\n")
+            (root / "README.md").write_text(
+                "```sha256\n" + "0" * 64 + "  aic28/deep_gemm-1.whl\n```\n"
+            )
             with self.assertRaises(ValueError):
                 install.select_wheels(root, 28)
 
@@ -55,7 +85,9 @@ class InstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             digest = hashlib.sha256(b"original").hexdigest()
-            (root / "SHA256SUMS").write_text(digest + "  tile_kernels-1.whl\n")
+            (root / "README.md").write_text(
+                f"```sha256\n{digest}  tile_kernels-1.whl\n```\n"
+            )
             (root / "tile_kernels-1.whl").write_bytes(b"altered")
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 install.select_wheels(root, 32)

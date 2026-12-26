@@ -42,7 +42,7 @@ def current_machine():
 
     print(f"Python {sys.executable} / torch {torch.__version__} / torch_npu {torch_npu.__version__}")
     if torch.__version__.split("+", 1)[0] != "2.13.0" or not torch_npu.__version__.startswith("2.13."):
-        raise RuntimeError("此完整包基于 torch 2.13.0 和 torch_npu 2.13 构建，请核对配套镜像。")
+        raise RuntimeError("这组 wheel 需要 torch 2.13.0 和 torch_npu 2.13，请核对配套镜像。")
     return detect_cores(torch.npu)
 
 
@@ -61,18 +61,30 @@ def check_legacy_provider(target):
     )
 
 
+def checksum_lines(root):
+    """Read the single sha256 code block shared by the installer and users."""
+    lines = (root / "README.md").read_text(encoding="utf-8").splitlines()
+    fence = "```sha256"
+    if lines.count(fence) != 1:
+        raise ValueError("wheels/README.md 必须包含且仅包含一个 sha256 代码块。")
+    start = lines.index(fence) + 1
+    try:
+        end = lines.index("```", start)
+    except ValueError:
+        raise ValueError("wheels/README.md 的 sha256 代码块未闭合。") from None
+    return lines[start:end]
+
+
 def select_wheels(root, cores):
     """Accept exactly the expected distributions, all pinned by the manifest."""
     if cores not in PROFILES:
         raise ValueError("仅支持 28 核和 32 核。")
-    # The same two operator wheels dispatch inside the kernel library on both devices.
     selected = {}
-    for line in (root / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
-        digest, name = line.split(maxsplit=1)
-        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not re.fullmatch(
-            r"[a-zA-Z0-9_+.-]+\.whl", name
-        ):
-            raise ValueError("校验清单格式错误。")
+    for line in checksum_lines(root):
+        match = re.fullmatch(r"([0-9a-f]{64})  ([a-zA-Z0-9_+.-]+\.whl)", line)
+        if not match:
+            raise ValueError("wheels/README.md 校验行格式错误，应使用 SHA-256、两个空格和文件名。")
+        digest, name = match.groups()
         dist = name.split("-", 1)[0]
         if dist not in PACKAGES or dist in selected:
             raise ValueError(f"清单包含错误或重复的包 {name}")
