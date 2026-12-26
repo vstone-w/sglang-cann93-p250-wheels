@@ -1,5 +1,13 @@
 # SGLang 昇腾离线 wheel
 
+## DeepGEMM 独立包 · CANN 9.2 / 9.3 共用
+
+**[下载 ARM64 共用 wheel](https://raw.githubusercontent.com/vstone-w/sglang-cann93-p250-wheels/1224/archive/deepgemm-1283/sgl_deepgemm_ascend-0.1.6%2Bsgl.e6f54c1d3b4e.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_aarch64.whl)** · [校验、安装与实测记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224/archive/deepgemm-1283)
+
+适用于 Ascend 950、Linux aarch64、Python 3.12 和 PyTorch 2.13.0。同一个文件已在 CANN 9.2.0 和 9.3.0.P250 上通过 MegaGate 和八卡共享专家 MegaMoE 精度验证。共用包基于 [`e6f54c1`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3)，仅省去 9.2 缺少的 `batched_syrk`。
+
+跨版本验证仅覆盖这个独立包。下方的 `install.sh` 仍按 CANN 9.3.0.P250 安装整套依赖。
+
 ## [1224 版 · 28/32 核通用 wheel](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224)
 
 使用 `1224` 分支可在 28 核和 32 核设备安装同一组文件。FlashMLA 和 DeepGEMM 根据当前设备自动调度。[完整环境与依赖](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/1224/README.md) · [服务及单算子验证记录](https://github.com/vstone-w/sglang-cann93-p250-wheels/blob/1224/VALIDATION.md)
@@ -25,7 +33,7 @@ bash install.sh
 | DeepGEMM 融合算子 | MegaMoE 共享专家融合（支持可选后置加权）、MegaGate、MegaMHC、V4.1 QKV LoRA 和 WV/O 投影。实际调用取决于框架配置。 |
 | 验证范围 | 28 核八卡 DSpark 服务通过两条 curl 检查。32 核实卡通过 29 项单卡检查。EP8 共享专家建链未完成，未启动 32 核模型服务。 |
 
-**只安装 DeepGEMM** 时，按 `uname -m` 选择 [aarch64 或 x86_64 独立 wheel](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224/archive/deepgemm-1283)。两者与上方整套依赖使用同一份源码 `c9e670f`。x86_64 已通过 QEMU 导入检查，尚未验证实机计算。
+**需要 1224 版完整 DeepGEMM** 时，按 `uname -m` 选择 [aarch64 或 x86_64 独立 wheel](https://github.com/vstone-w/sglang-cann93-p250-wheels/tree/1224/archive/deepgemm-1283)。两者与上方整套依赖使用同一份源码 `c9e670f`。x86_64 已通过 QEMU 导入检查，尚未验证实机计算。
 
 旧版 `deep-gemm` 和新包共享导入名。升级时请在干净环境中安装，或用 `bash install.sh --target "$PWD/site-1224"` 并将新目录放到 `PYTHONPATH` 最前面。
 
