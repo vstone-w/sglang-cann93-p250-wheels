@@ -13,6 +13,15 @@ PROFILES = (28, 32)
 PACKAGES = ("deep_select", "tile_kernels", "flash_mla", "sgl_deepgemm_ascend")
 
 
+def host_arch():
+    machine = platform.machine().lower()
+    if machine in ("x86_64", "amd64"):
+        return "x86_64"
+    if machine in ("aarch64", "arm64"):
+        return "aarch64"
+    raise RuntimeError(f"不支持的主机架构 {machine}，仅提供 x86_64 和 aarch64。")
+
+
 def detect_cores(npu):
     count = npu.device_count()
     if count < 1:
@@ -34,15 +43,18 @@ def detect_cores(npu):
 
 
 def current_machine():
-    if (sys.platform != "linux" or platform.machine().lower() not in ("arm64", "aarch64")
-            or sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12)):
-        raise RuntimeError("需要 Linux AArch64 和 CPython 3.12。请在目标 Ascend 容器中执行。")
+    if (sys.platform != "linux" or sys.implementation.name != "cpython"
+            or sys.version_info[:2] != (3, 12)):
+        raise RuntimeError("需要 Linux 和 CPython 3.12。请在目标 Ascend 容器中执行。")
     import torch
     import torch_npu  # Registers torch.npu.
 
     print(f"Python {sys.executable} / torch {torch.__version__} / torch_npu {torch_npu.__version__}")
     if torch.__version__.split("+", 1)[0] != "2.13.0" or not torch_npu.__version__.startswith("2.13."):
         raise RuntimeError("这组 wheel 需要 torch 2.13.0 和 torch_npu 2.13，请核对配套镜像。")
+    if not Path("/dev/davinci_manager").exists():
+        print("未映射 NPU，按主机架构安装 28/32 核通用包。")
+        return None
     return detect_cores(torch.npu)
 
 
@@ -77,18 +89,24 @@ def checksum_lines(root):
 
 def select_wheels(root, cores):
     """Accept exactly the expected distributions, all pinned by the manifest."""
-    if cores not in PROFILES:
+    if cores is not None and cores not in PROFILES:
         raise ValueError("仅支持 28 核和 32 核。")
+    arch = host_arch()
     selected = {}
     for line in checksum_lines(root):
-        match = re.fullmatch(r"([0-9a-f]{64})  ([a-zA-Z0-9_+.-]+\.whl)", line)
+        match = re.fullmatch(r"([0-9a-f]{64})  (x86_64|aarch64)/([a-zA-Z0-9_+.-]+\.whl)", line)
         if not match:
-            raise ValueError("wheels/README.md 校验行格式错误，应使用 SHA-256、两个空格和文件名。")
-        digest, name = match.groups()
+            raise ValueError("wheels/README.md 校验行格式错误，应使用 SHA-256、两个空格和架构目录下的文件名。")
+        digest, directory, name = match.groups()
+        if directory != arch:
+            continue
         dist = name.split("-", 1)[0]
         if dist not in PACKAGES or dist in selected:
             raise ValueError(f"清单包含错误或重复的包 {name}")
-        path = root / name
+        suffix = "-py3-none-any.whl" if dist == "tile_kernels" else f"-linux_{arch}.whl"
+        if not name.endswith(suffix):
+            raise ValueError(f"wheel 平台与 {arch} 不匹配 {name}")
+        path = root / directory / name
         with path.open("rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != digest:
                 raise ValueError(f"SHA-256 校验失败 {name}")
@@ -116,9 +134,11 @@ def main():
     args = parser.parse_args()
     if args.cores and not args.dry_run:
         parser.error("--cores 仅用于 --dry-run。实际安装将自动检测。")
+    arch = host_arch()
     cores = args.cores or current_machine()
     files = select_wheels(WHEELS, cores)
-    print(f"AIC{cores} 选中 {len(files)} 个包，SHA-256 全部通过。")
+    profile = f"{arch} AIC{cores}" if cores else f"{arch} AIC28/32"
+    print(f"{profile} 选中 {len(files)} 个包，SHA-256 全部通过。")
     for path, _ in files:
         print("  ", path.relative_to(WHEELS))
     if args.dry_run:
@@ -129,7 +149,7 @@ def main():
     check_legacy_provider(target)
     sys.stdout.flush()
     subprocess.run(pip_command(files, target), check=True)
-    print(f"AIC{cores} 安装完成，目标为 {target or sys.executable}。")
+    print(f"{profile} 安装完成，目标为 {target or sys.executable}。")
     if target:
         print("请把该目录放在服务进程 PYTHONPATH 的最前面。")
 

@@ -1,43 +1,29 @@
-# Ascend 950 · 1224 ARM64 算子包
+# Ascend 950 · 1229-kernel-ci
 
-28 核和 32 核设备共用以下四个 wheel。适用环境为 Linux aarch64、CPython 3.12、PyTorch 2.13.0 和配套的 torch_npu 2.13。
+按 `uname -m` 选择一列，下载该列全部四个包。每列同时适用于 28/32 核和 CANN 9.2.0、9.3.0 P250。需要 Linux、CPython 3.12 和 PyTorch 2.13.0。
 
-| 下载 | 版本 | 用途 |
+| 算子包 | [x86_64](x86_64/) | [ARM64](aarch64/) |
 | --- | --- | --- |
-| [DeepSelect](./deep_select-1.1.0%2Be90f113.20261222.63804-cp312-cp312-linux_aarch64.whl) | `1.1.0+e90f113.20261222.63804` | 稀疏注意力的 Top-K 选择 |
-| [FlashMLA](./flash_mla-1.0.0%2Bd19c68a-cp310-abi3-linux_aarch64.whl) | `1.0.0+d19c68a` | 稀疏注意力 prefill、decode 和融合算子 |
-| [DeepGEMM](./sgl_deepgemm_ascend-0.1.6%2Bsgl.e6f54c1d3b4e.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_aarch64.whl) | `0.1.6+sgl.e6f54c1d3b4e.torch2.13.0.cann92.nosyrk` | MegaGate、MegaMHC、MegaMoE 和 V4.1 融合投影 |
-| [TileKernels](./tile_kernels-2.2.0-py3-none-any.whl) | `2.2.0` | Engram 和 mHC 算子 |
+| DeepSelect | [`1.1.0+aea8eca.20261229.83103`](./x86_64/deep_select-1.1.0%2Baea8eca.20261229.83103-cp312-cp312-linux_x86_64.whl) | [`1.1.0+aea8eca.20261229.75856`](./aarch64/deep_select-1.1.0%2Baea8eca.20261229.75856-cp312-cp312-linux_aarch64.whl) |
+| FlashMLA | [`1.0.0+d2b6d3f`](./x86_64/flash_mla-1.0.0%2Bd2b6d3f-cp310-abi3-linux_x86_64.whl) | [`1.0.0+d2b6d3f`](./aarch64/flash_mla-1.0.0%2Bd2b6d3f-cp310-abi3-linux_aarch64.whl) |
+| DeepGEMM-Ascend | [`0.1.6+sgl.ee7cdcca806a.torch2.13.0.cann92.nosyrk`](./x86_64/sgl_deepgemm_ascend-0.1.6%2Bsgl.ee7cdcca806a.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_x86_64.whl) | [`0.1.6+sgl.ee7cdcca806a.torch2.13.0.cann92.nosyrk`](./aarch64/sgl_deepgemm_ascend-0.1.6%2Bsgl.ee7cdcca806a.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_aarch64.whl) |
+| TileKernels | [`2.2.0`](./x86_64/tile_kernels-2.2.0-py3-none-any.whl) | [`2.2.0`](./aarch64/tile_kernels-2.2.0-py3-none-any.whl) |
 
-**DeepGEMM 默认使用 CANN 9.2.0 和 9.3.0.P250 共用的 [`e6f54c1`](https://github.com/AkiYangDev/DeepGEMM-Ascend/commit/e6f54c1d3b4e3884c92ce3e4b5725abbfcaa51b3)。** CANN 9.2 缺少 `aclnnGemmSyrk`，因此共用包不提供 `batched_syrk`。需要该接口的 CANN 9.3 用户可单独选择[归档完整版](../archive/deepgemm-1283/README.md)。两版都提供 `deep_gemm`，同一环境只安装一版。
+[安装与依赖](../README.md#安装) · [编译环境](../README.md#构建环境) · [源码提交](../README.md#源码) · [验证范围](../README.md#验证范围)
 
-## 安装与检查
-
-在仓库根目录执行。先在服务所用的 Python 环境准备 `apache-tvm-ffi==0.1.12` 和 `tilelang==0.1.15`。依赖已齐全时跳过第一条命令。[安装脚本](../install.sh) 只安装上表四个包，使用 `--no-deps`，不会调整镜像里的 FFI 或 TileLang。
-
-```bash
-python3 -m pip install 'apache-tvm-ffi==0.1.12' 'tilelang==0.1.15'
-bash install.sh
-export TORCH_USE_RTLD_GLOBAL=1
-python3 - <<'PY'
-import deep_gemm as dg
-import deep_select, flash_mla, tile_kernels
-
-assert dg.__version__.endswith("e6f54c1d3b4e.torch2.13.0.cann92.nosyrk")
-assert all(callable(getattr(dg, name)) for name in ("bf16_mega_gate", "mega_mhc", "fp8_fp4_mega_moe"))
-print(dg.__version__, dg.__file__)
-PY
-```
-
-如已有旧版 `deep-gemm`，可按[独立目录安装说明](../README.md#安装)使用 `--target`。共用版的[实卡验证记录](../archive/deepgemm-1283/README.md)覆盖 MegaGate 和 EP8 共享专家 MegaMoE。历史完整版的整机验证见 [VALIDATION.md](../VALIDATION.md)。
+在仓库根目录运行 `bash install.sh` 自动选包。手动安装时请先准备 `tilelang==0.1.16` 和 `apache-tvm-ffi==0.1.12`，在所选架构的子目录执行 `python3 -m pip install --no-deps --force-reinstall ./*.whl`。
 
 ## SHA-256
 
-`install.py` 直接读取下面的 `sha256` 代码块。更新 wheel 时请同步修改对应行，校验值和文件名之间保留两个空格。只校验文件、不安装时，可在仓库根目录执行 `bash install.sh --dry-run --cores 28` 或 `bash install.sh --dry-run --cores 32`。
+[安装脚本](../install.py) 读取下表并按主机架构校验。TileKernels 为纯 Python wheel，两个架构分别打包，文件同名，校验值按所在目录区分。
 
 ```sha256
-98f8fb4210f845513f6e39c909de4a6768b0f9df38b574b8ebc87266d137b3c2  deep_select-1.1.0+e90f113.20261222.63804-cp312-cp312-linux_aarch64.whl
-99be34162ab41f46173a456eb400c69986311f0bb36e3ef79b71c60a814038cc  flash_mla-1.0.0+d19c68a-cp310-abi3-linux_aarch64.whl
-91cbc405654ab7006d403316d201742b356e98d7d83e711bbc725745ef945e88  sgl_deepgemm_ascend-0.1.6+sgl.e6f54c1d3b4e.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_aarch64.whl
-a4461154cf211797541842365b5847c3aaedc420211e169a5135e5a51a49adda  tile_kernels-2.2.0-py3-none-any.whl
+37f1601cae9e875a013c576a784e30d68eba630e61644ea87dc89218aea57db3  x86_64/deep_select-1.1.0+aea8eca.20261229.83103-cp312-cp312-linux_x86_64.whl
+92c5448b9e65c8269b7928c524a037eb867c0173b08bb81dfe143a79ce0b282b  x86_64/flash_mla-1.0.0+d2b6d3f-cp310-abi3-linux_x86_64.whl
+2d9a76be8f4bbb8ea2d64c2591f92647593a7f244e08eb3901627bc3a4d4809a  x86_64/sgl_deepgemm_ascend-0.1.6+sgl.ee7cdcca806a.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_x86_64.whl
+0e7c367a4e00cad6a9855c5b4811035bfce9e8c18d60004e1f4f7bf1034e3934  x86_64/tile_kernels-2.2.0-py3-none-any.whl
+93f6ed56ac7e32bdec56f3f67a525979ccde33ee9687c91b0559fa3e179f40bf  aarch64/deep_select-1.1.0+aea8eca.20261229.75856-cp312-cp312-linux_aarch64.whl
+75562b4fdcb9dc29a419235b8a2c691ed1b450674296beba2a619ced352a8006  aarch64/flash_mla-1.0.0+d2b6d3f-cp310-abi3-linux_aarch64.whl
+9f42e785cbdf63f46ad30a7d9ab896088536ca1f1e9b46c8fe39001ffa55cc24  aarch64/sgl_deepgemm_ascend-0.1.6+sgl.ee7cdcca806a.torch2.13.0.cann92.nosyrk-cp312-cp312-linux_aarch64.whl
+5ad40483877bbf39c194534e8e36f26419043de68563449f1012e4369a21bb47  aarch64/tile_kernels-2.2.0-py3-none-any.whl
 ```
