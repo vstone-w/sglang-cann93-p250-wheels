@@ -13,6 +13,8 @@
 
 以下命令适用于 Linux、CPython 3.12、PyTorch 2.13.0 及配套的 torch-npu。先加载 CANN 开发环境。请使用空目录和独立的 Python 环境。验证只需本分支的 DeepGEMM 包，完整四包安装见[仓库说明](../../README.md)。
 
+最后一条 pytest 命令在八卡环境会自动运行 EP8。若默认 HCCL 层没有 UBMEM 链路，请先按 [EP8](#ep8) 一节确认网络层，再为该命令指定 `DG_EP8_NETWORK_LAYER_INDEX`。
+
 ```bash
 set -e
 git clone --depth 1 -b 1229-kernel-ci https://github.com/vstone-w/sglang-cann93-p250-wheels.git wheels-1229
@@ -93,7 +95,7 @@ echo "e57fe66a9638a464060e657338f3d6301ffc88644756331612952ca1b04ade21  $D/legac
 
 ## 单卡验证
 
-2026-12-31，Linux aarch64，Ascend 950DT，32 AI cores，CANN 9.3.0.P250，torch 2.13.0+cpu，torch-npu 2.13.0.post1。DeepGEMM 为本分支 `ee7cdcca806a` 的 `cann92.nosyrk` 包，ARM64 文件的 SHA-256 为 `9f42e785cbdf63f46ad30a7d9ab896088536ca1f1e9b46c8fe39001ffa55cc24`。这组测试使用单卡，八卡结果见下文。
+2026-12-31，Linux aarch64，Ascend 950DT，32 AI cores，CANN 9.3.0.P250，torch 2.13.0+cpu，torch-npu 2.13.0.post1。DeepGEMM 为本分支 `ee7cdcca806a` 的 `cann92.nosyrk` 包，ARM64 文件的 SHA-256 为 `9f42e785cbdf63f46ad30a7d9ab896088536ca1f1e9b46c8fe39001ffa55cc24`。八卡数据见 [EP8](#ep8)。
 
 | 验证方式 | 结果 | 输出 |
 | --- | --- | --- |
