@@ -1,0 +1,3 @@
+test_case,operator,impl,impl_ref,accuracy_checked,parameters,profiling_dir,average_device_task_us,device,device_name,warmup,active
+tests/python/operators/moe/test_bf16_mega_gate.py::test_bf16_mega_gate[auto-vs-torch_native-shape0],moe.bf16_mega_gate,auto,torch_native,True,"{""impl_pair"": [""auto"", ""torch_native""], ""shape"": [1, 5120, 384, 6]}",/work/prof/prof_bf16_mega_gate/000001-1x5120x384x6-auto-c8d9119d,5.060,npu:0,Ascend950DT_9582,5,5
+tests/python/operators/moe/test_bf16_mega_gate.py::test_bf16_mega_gate[auto-vs-torch_native-shape1],moe.bf16_mega_gate,auto,torch_native,True,"{""impl_pair"": [""auto"", ""torch_native""], ""shape"": [128, 5120, 384, 6]}",/work/prof/prof_bf16_mega_gate/000002-128x5120x384x6-auto-f69f4488,7.302,npu:0,Ascend950DT_9582,5,5

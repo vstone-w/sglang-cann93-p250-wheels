@@ -1,0 +1,10 @@
+<frozen runpy>:128: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+/usr/local/python3.12.16/lib/python3.12/site-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
+  return func(*args, **kwargs)
+EP1 rows=1 rank 0 median 72.71 us
+EP1 rows=288 rank 0 median 202.42 us
+DeepGEMM MegaMoE matched the BF16 reference exactly
+.s
+=========================== short test summary info ============================
+SKIPPED [1] tests/python/operators/moe/test_deepgemm_mega_moe.py:19: requires 8 visible NPUs
+1 passed, 1 skipped in 38.97s

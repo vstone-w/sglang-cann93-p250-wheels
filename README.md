@@ -2,6 +2,8 @@
 
 **[x86_64 下载](wheels/x86_64/)** · **[ARM64 下载](wheels/aarch64/)** · [文件与 SHA-256](wheels/README.md)
 
+[MegaGate 和 MegaMoE 的 sgl-kernel-npu 补丁、安装与真机验证](archive/arch35-moe/README.md)（可选，复用现有 DeepGEMM wheel）
+
 ## 安装
 
 进入已配置 CANN、PyTorch 和 torch-npu 的 Python 3.12 环境后执行。已装好以下两项依赖时可跳过 pip 命令。

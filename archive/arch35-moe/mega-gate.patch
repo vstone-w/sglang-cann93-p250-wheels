@@ -1,0 +1,407 @@
+diff --git a/docs/api/en/API_list.md b/docs/api/en/API_list.md
+index aa46943bb1fed8b3a0f3c412f813f6c3caeb6cc1..f4299a93a5c4d9700017735cf87d721be9ae0618 100644
+--- a/docs/api/en/API_list.md
++++ b/docs/api/en/API_list.md
+@@ -48,6 +48,7 @@
+ | [mrope](operators/rope/mrope.md) | `ops-transformer`, `torch_native` |
+ | [rotary_mul](operators/rope/rotary_mul.md) | `ops-transformer`, `torch_native` |
+ | [top_k_top_p](operators/sampler/top_k_top_p.md) | `ops-nn`, `torch_native` |
++| [bf16_mega_gate](operators/moe/bf16_mega_gate.md) | `deep_gemm`, `torch_native` |
+ | [moe_gating_top_k](operators/moe/moe_gating_top_k.md) | `cann_ops_transformers_cann920`, `cann_recipes_infer_cann910`, `torch_native` |
+ | [grouped_matmul_swiglu_quant](operators/moe/grouped_matmul_swiglu_quant.md) | `ascendc`, `torch_native` |
+ | [inplace_partial_rotary_mul](operators/rope/inplace_partial_rotary_mul.md) | `cann_ops_transformers_cann920`, `cann_recipes_infer_cann910`, `torch_native` |
+diff --git a/docs/api/en/operators/moe/bf16_mega_gate.md b/docs/api/en/operators/moe/bf16_mega_gate.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5ae14d08060fea79f7dfa605a59c1b3f91110292
+--- /dev/null
++++ b/docs/api/en/operators/moe/bf16_mega_gate.md
+@@ -0,0 +1,62 @@
++# bf16_mega_gate
++
++## Hardware support
++
++| impl | arch22 | arch35 |
++| --- | --- | --- |
++| `auto` | No | `deep_gemm` |
++| `deep_gemm` | No | Yes |
++| `torch_native` | No | Yes |
++
++## Function signatures
++
++```python
++from sgl_kernel_npu.operators.moe import bf16_mega_gate
++
++bf16_mega_gate(x, weight, topk, *, bias=None, routed_scaling_factor=1.0, mask=None,
++    image_bias=None, image_token_mask=None, fix_routing_mask=None,
++    unmapped_topk_idx=None, to_physical_map=None, logical_count=None, ep_rank=0,
++    out=None, impl='auto')
++```
++
++`auto` loads the separately installed DeepGEMM-Ascend package on first use.
++
++## Semantics
++
++Compute `s = sqrt(softplus(x @ weight.T))`. Select K experts by `s + bias`, substituting `image_bias` on image rows. Fixed routes read logical IDs directly. For selected scores `v`, return `v / (sum(v) + 1e-20) * routed_scaling_factor`. Invalid rows override all modes and return IDs of -1 and zero weights.
++
++## Parameters and returns
++
++Use contiguous tensors on one NPU. T counts rows, H is the hidden width, E counts experts and R is the replica limit.
++
++| Parameter | Type, shape and constraints |
++| --- | --- |
++| `x`, `weight` | BF16 `[T,H]`, `[E,H]`. H is a positive multiple of 128, E a positive multiple of 4 up to 512 and T ≤ 2²⁰ |
++| `topk` | Integer K in [1, min(E, 32)] |
++| `bias`, `routed_scaling_factor` | Optional FP32 `[E]`, default no bias. Finite float scale, default 1 |
++| `mask` | Optional bool `[T]`, true for valid rows |
++| `image_bias`, `image_token_mask` | Optional pair of FP32 `[E]` and bool `[T]` |
++| `fix_routing_mask`, `unmapped_topk_idx` | Optional bool `[T]`. Fixed rows read logical IDs from int64 `[T,K]`. When provided, this buffer receives logical IDs for all rows before remapping |
++| `to_physical_map`, `logical_count`, `ep_rank` | Optional int32 pair `[E,R]`, `[E]` with counts in [1,R]. Nonnegative EP rank, default 0 |
++| `out` and result | Optional output pair. Returns int64 IDs then FP32 weights, both `[T,K]`. Writes directly into `out` when given |
++| `impl` | String, default `auto` |
++
++## deep_gemm
++
++Calls `bf16_mega_gate` with shared experts excluded. Ties at the selection boundary are unspecified. Supply valid IDs on fixed rows.
++
++## torch_native
++
++Computes an independent PyTorch reference. The replica is `(row * 23333 + ep_rank) % count` for each logical expert.
++
++## Example
++
++```python
++import torch
++import torch_npu
++from sgl_kernel_npu.operators.moe import bf16_mega_gate
++
++x = torch.ones((1, 5120), device="npu", dtype=torch.bfloat16)
++w = torch.randn((384, 5120), device="npu", dtype=x.dtype)
++ids, weights = bf16_mega_gate(x, w, 6, impl="auto")
++```
+diff --git a/docs/api/zh/API_list.md b/docs/api/zh/API_list.md
+index 0c59e5974ad574d8df67537e41884a2d1a52af7d..9dceeb91661087c647b08964dff2990c01c53c89 100644
+--- a/docs/api/zh/API_list.md
++++ b/docs/api/zh/API_list.md
+@@ -48,6 +48,7 @@
+ | [mrope](operators/rope/mrope.md) | `ops-transformer`, `torch_native` |
+ | [rotary_mul](operators/rope/rotary_mul.md) | `ops-transformer`, `torch_native` |
+ | [top_k_top_p](operators/sampler/top_k_top_p.md) | `ops-nn`, `torch_native` |
++| [bf16_mega_gate](operators/moe/bf16_mega_gate.md) | `deep_gemm`, `torch_native` |
+ | [moe_gating_top_k](operators/moe/moe_gating_top_k.md) | `cann_ops_transformers_cann920`, `cann_recipes_infer_cann910`, `torch_native` |
+ | [grouped_matmul_swiglu_quant](operators/moe/grouped_matmul_swiglu_quant.md) | `ascendc`, `torch_native` |
+ | [inplace_partial_rotary_mul](operators/rope/inplace_partial_rotary_mul.md) | `cann_ops_transformers_cann920`, `cann_recipes_infer_cann910`, `torch_native` |
+diff --git a/docs/api/zh/operators/moe/bf16_mega_gate.md b/docs/api/zh/operators/moe/bf16_mega_gate.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..e0d6f9c24f95f4d019c3493bf490017d05777130
+--- /dev/null
++++ b/docs/api/zh/operators/moe/bf16_mega_gate.md
+@@ -0,0 +1,62 @@
++# bf16_mega_gate
++
++## 硬件支持
++
++| impl | arch22 | arch35 |
++| --- | --- | --- |
++| `auto` | 不支持 | `deep_gemm` |
++| `deep_gemm` | 不支持 | 支持 |
++| `torch_native` | 不支持 | 支持 |
++
++## 函数原型
++
++```python
++from sgl_kernel_npu.operators.moe import bf16_mega_gate
++
++bf16_mega_gate(x, weight, topk, *, bias=None, routed_scaling_factor=1.0, mask=None,
++    image_bias=None, image_token_mask=None, fix_routing_mask=None,
++    unmapped_topk_idx=None, to_physical_map=None, logical_count=None, ep_rank=0,
++    out=None, impl='auto')
++```
++
++`auto` 在首次调用时加载单独安装的 DeepGEMM-Ascend。
++
++## 功能说明
++
++计算 `s = sqrt(softplus(x @ weight.T))`。普通行按 `s + bias` 选取前 K 个专家，图像行改用 `image_bias`，固定路由行直接读取逻辑 ID。只对选中的原始分数归一化，再乘路由缩放系数。无效行优先返回 ID -1 和权重 0。
++
++## 参数与返回值
++
++所有 Tensor 在同一 NPU，默认连续。T 为行数，H 为隐藏维度，E 为专家数，R 为副本上限。
++
++| 参数 | 类型、形状和约束 |
++| --- | --- |
++| `x`、`weight` | BF16 `[T,H]`、`[E,H]`。H 为 128 的正倍数，E 为 4 的正倍数且不超过 512，T ≤ 2²⁰ |
++| `topk` | 整数 K，1 至 min(E, 32) |
++| `bias`、`routed_scaling_factor` | 可选 FP32 `[E]`，默认无偏置。有限浮点系数，默认 1 |
++| `mask` | 可选 bool `[T]`，真表示有效 |
++| `image_bias`、`image_token_mask` | 同时传入 FP32 `[E]` 和 bool `[T]`，默认均为空 |
++| `fix_routing_mask`、`unmapped_topk_idx` | 可选 bool `[T]`。固定行从 int64 `[T,K]` 读取逻辑 ID。若提供该缓冲区，所有行都会写回映射前的 ID |
++| `to_physical_map`、`logical_count`、`ep_rank` | 可选配对 int32 `[E,R]`、`[E]`，有效副本数在 [1,R] 内。非负 EP rank 默认 0 |
++| `out`、返回值 | 可选输出对。按顺序返回 int64 ID 和 FP32 权重，均为 `[T,K]`。提供 `out` 时直接写入 |
++| `impl` | 字符串，默认 `auto` |
++
++## deep_gemm
++
++使用 `bf16_mega_gate`，共享专家由调用方另行处理。相同分数在选择边界处的顺序未定义。固定路由的 ID 必须有效。
++
++## torch_native
++
++用独立的 PyTorch 运算计算参考结果。副本编号为 `(行号 × 23333 + ep_rank) % 有效副本数`。
++
++## 调用示例
++
++```python
++import torch
++import torch_npu
++from sgl_kernel_npu.operators.moe import bf16_mega_gate
++
++x = torch.ones((1, 5120), device="npu", dtype=torch.bfloat16)
++w = torch.randn((384, 5120), device="npu", dtype=x.dtype)
++ids, weights = bf16_mega_gate(x, w, 6, impl="auto")
++```
+diff --git a/python/sgl_kernel_npu/sgl_kernel_npu/implementation/torch_native/moe/mega_gate.py b/python/sgl_kernel_npu/sgl_kernel_npu/implementation/torch_native/moe/mega_gate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee9a18c178035f5f3f9ee0dbc180e7be5143bf06
+--- /dev/null
++++ b/python/sgl_kernel_npu/sgl_kernel_npu/implementation/torch_native/moe/mega_gate.py
+@@ -0,0 +1,52 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Independent eager reference for routed experts."""
++
++import torch
++import torch.nn.functional as F
++
++
++def bf16_mega_gate(
++    x,
++    weight,
++    topk,
++    *,
++    bias,
++    routed_scaling_factor,
++    mask,
++    image_bias,
++    image_token_mask,
++    fix_routing_mask,
++    unmapped_topk_idx,
++    to_physical_map,
++    logical_count,
++    ep_rank,
++    out,
++):
++    scores = F.softplus(x.float() @ weight.float().T).sqrt()
++    ranking = scores if bias is None else scores + bias
++    if image_token_mask is not None:
++        ranking = torch.where(image_token_mask[:, None], scores + image_bias, ranking)
++    ids = ranking.argsort(dim=-1, descending=True, stable=True)[:, :topk].contiguous()
++    if fix_routing_mask is not None:
++        fixed = fix_routing_mask if mask is None else fix_routing_mask & mask
++        ids = torch.where(fixed[:, None], unmapped_topk_idx, ids)
++    selected = scores.gather(1, ids)
++    weights = selected / (selected.sum(dim=1, keepdim=True) + 1e-20)
++    weights = weights * routed_scaling_factor
++
++    if unmapped_topk_idx is not None:
++        logical = ids if mask is None else ids.masked_fill(~mask[:, None], -1)
++        unmapped_topk_idx.copy_(logical)
++    if to_physical_map is not None:
++        # DeepGEMM chooses the replica before applying the padding sentinel.
++        row = torch.arange(x.size(0), device=x.device)[:, None]
++        replica = (row * 23333 + ep_rank) % logical_count[ids]
++        ids = to_physical_map[ids, replica].long()
++    if mask is not None:
++        ids.masked_fill_(~mask[:, None], -1)
++        weights.masked_fill_(~mask[:, None], 0)
++    if out is None:
++        return ids, weights
++    out[0].copy_(ids)
++    out[1].copy_(weights)
++    return out
+diff --git a/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/__init__.py b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/__init__.py
+index be4a0e5f5dade6b8794662417ebd60515cfc43e1..0a27d06044cb87508928e56e3a93fc0c66b8610c 100644
+--- a/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/__init__.py
++++ b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/__init__.py
+@@ -2,11 +2,13 @@
+ 
+ from .grouped_matmul_swiglu_quant import grouped_matmul_swiglu_quant
+ from .lplb import dispatch_probability, lp_post, lp_prep, solve_ipm
++from .mega_gate import bf16_mega_gate
+ from .mega_moe import get_symm_buffer_for_mega_moe, mega_moe
+ from .moe_gating_top_k import moe_gating_top_k
+ from .zero_experts_compute_identity import zero_experts_compute_identity
+ 
+ __all__ = [
++    "bf16_mega_gate",
+     "dispatch_probability",
+     "get_symm_buffer_for_mega_moe",
+     "grouped_matmul_swiglu_quant",
+diff --git a/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/mega_gate.py b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/mega_gate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..22cca62e1b25c14b04d90fa8a3ecea10cf2e309c
+--- /dev/null
++++ b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/mega_gate.py
+@@ -0,0 +1,88 @@
++# SPDX-License-Identifier: Apache-2.0
++"""BF16 router projection and Top-K selection for routed experts."""
++
++from ..utils.generation import Generation
++from ..utils.registry import get_impl_by_name, register_impl, register_operator
++
++_OP = "moe.bf16_mega_gate"
++_ARCH35 = {Generation.ARCH35}
++
++_gate_fn = None
++_reference_fn = None
++
++
++@register_impl(_OP, "auto", supported_generations=_ARCH35)
++@register_impl(_OP, "deep_gemm", supported_generations=_ARCH35)
++def _deep_gemm(x, weight, topk, **kwargs):
++    global _gate_fn
++    if _gate_fn is None:
++        from deep_gemm import bf16_mega_gate
++
++        _gate_fn = bf16_mega_gate
++    return _gate_fn(
++        x, weight, topk, use_shared_as_routed=False, num_shared_experts=0, **kwargs
++    )
++
++
++@register_impl(_OP, "torch_native", supported_generations=_ARCH35)
++def _torch_native(*args, **kwargs):
++    global _reference_fn
++    if _reference_fn is None:
++        from ...implementation.torch_native.moe.mega_gate import bf16_mega_gate
++
++        _reference_fn = bf16_mega_gate
++    return _reference_fn(*args, **kwargs)
++
++
++@register_operator(_OP)
++def bf16_mega_gate(
++    x,
++    weight,
++    topk,
++    *,
++    bias=None,
++    routed_scaling_factor=1.0,
++    mask=None,
++    image_bias=None,
++    image_token_mask=None,
++    fix_routing_mask=None,
++    unmapped_topk_idx=None,
++    to_physical_map=None,
++    logical_count=None,
++    ep_rank=0,
++    out=None,
++    impl="auto",
++):
++    """Select topk routed experts from BF16 x [T,H] and weight [E,H].
++
++    auto uses DeepGEMM on arch35. FP32 bias and image_bias [E] affect
++    selection only. Boolean row masks [T] control validity, image bias and
++    fixed routes. Optional int64 unmapped_topk_idx [T,K] is read/write.
++    Map IDs via int32 to_physical_map [E,R] and logical_count [E] with
++    integer ep_rank. Return (int64 IDs, FP32 scaled weights) [T,K] in out
++    when supplied. Masked rows have IDs -1 and zero weights.
++    """
++    if not 0 < topk <= min(weight.size(0), 32):
++        raise ValueError("topk must be in [1, min(num_experts, 32)]")
++    if (image_bias is None) != (image_token_mask is None):
++        raise ValueError("image_bias and image_token_mask must be supplied together")
++    if (to_physical_map is None) != (logical_count is None):
++        raise ValueError("to_physical_map and logical_count must be supplied together")
++    if fix_routing_mask is not None and unmapped_topk_idx is None:
++        raise ValueError("fixed routing requires unmapped_topk_idx")
++    return get_impl_by_name(_OP, impl)(
++        x,
++        weight,
++        topk,
++        bias=bias,
++        routed_scaling_factor=routed_scaling_factor,
++        mask=mask,
++        image_bias=image_bias,
++        image_token_mask=image_token_mask,
++        fix_routing_mask=fix_routing_mask,
++        unmapped_topk_idx=unmapped_topk_idx,
++        to_physical_map=to_physical_map,
++        logical_count=logical_count,
++        ep_rank=ep_rank,
++        out=out,
++    )
+diff --git a/tests/python/operators/moe/test_bf16_mega_gate.py b/tests/python/operators/moe/test_bf16_mega_gate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0ed9c335cd0d9b2b6b843663bf614249a1ad8bd
+--- /dev/null
++++ b/tests/python/operators/moe/test_bf16_mega_gate.py
+@@ -0,0 +1,71 @@
++# SPDX-License-Identifier: Apache-2.0
++"""DeepSeek V4.1 Flash routing on arch35."""
++
++import pytest
++
++torch = pytest.importorskip("torch")
++pytest.importorskip("torch_npu")
++
++from sgl_kernel_npu.operators.moe import bf16_mega_gate
++from sgl_kernel_npu.operators.utils.generation import Generation, get_hardware
++
++# Restore the single-device fixture overridden for distributed MoE workers.
++from tests.python.conftest import configure_public_interface_test  # noqa: F401
++from tests.python.utils.accuracy import check_accuracy
++from tests.python.utils.performance import check_performance
++
++perf_shape = [(1, 5120, 384, 6), (128, 5120, 384, 6)]
++
++
++def generate_data(shape):
++    rows, hidden, experts, k = shape
++    # Exact BF16 projections and separated logits avoid ties at the cutoff.
++    x = torch.zeros((rows, hidden), dtype=torch.bfloat16)
++    x[:, 0] = 1
++    weight = torch.zeros((experts, hidden), dtype=x.dtype)
++    weight[:, 0] = torch.linspace(-2, 2, experts).bfloat16()
++    bias = torch.arange(experts, dtype=torch.float32) / 16
++    return (x, weight, k), bias
++
++
++@pytest.mark.parametrize("shape", [*perf_shape, (7, 5120, 384, 6)])
++def test_bf16_mega_gate(shape):
++    if get_hardware().generation != Generation.ARCH35:
++        pytest.skip("MegaGate requires arch35")
++    if not hasattr(pytest.importorskip("deep_gemm"), "bf16_mega_gate"):
++        pytest.skip("DeepGEMM-Ascend MegaGate is unavailable")
++    args, bias = generate_data(shape)
++    rows, _, experts, k = shape
++    kwargs = dict(bias=bias if rows > 1 else None, routed_scaling_factor=2.5)
++    if rows == 7:
++        row = torch.arange(rows)
++        kwargs.update(
++            mask=row != 6,
++            image_bias=-bias,
++            image_token_mask=row % 2 == 1,
++            fix_routing_mask=(row == 2) | (row == 6),
++            unmapped_topk_idx=torch.arange(k).repeat(rows, 1),
++            to_physical_map=torch.arange(experts * 2, dtype=torch.int32).view(
++                experts, 2
++            ),
++            logical_count=torch.full((experts,), 2, dtype=torch.int32),
++            ep_rank=1,
++            out=(torch.empty((rows, k), dtype=torch.int64), torch.empty((rows, k))),
++        )
++    executor = check_accuracy(
++        bf16_mega_gate,
++        args=args,
++        kwargs=kwargs,
++        mutable_kwargs=("out", "unmapped_topk_idx") if rows == 7 else (),
++    )
++    if "out" in kwargs:
++        ids, weights = executor()
++        assert ids.data_ptr() == kwargs["out"][0].data_ptr()
++        assert weights.data_ptr() == kwargs["out"][1].data_ptr()
++    check_performance(executor, enable_perf=shape in perf_shape)
++
++
++def test_unpaired_image_bias():
++    args, bias = generate_data(perf_shape[0])
++    with pytest.raises(ValueError, match="image_token_mask"):
++        bf16_mega_gate(*args, image_bias=bias)

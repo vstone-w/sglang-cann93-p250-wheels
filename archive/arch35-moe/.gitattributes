@@ -1,0 +1,4 @@
+*.patch -text whitespace=-blank-at-eol
+*.csv -text whitespace=cr-at-eol
+*.log -text
+*.png binary

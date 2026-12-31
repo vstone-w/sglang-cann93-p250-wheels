@@ -1,0 +1,445 @@
+diff --git a/docs/api/en/API_list.md b/docs/api/en/API_list.md
+index aa46943bb1fed8b3a0f3c412f813f6c3caeb6cc1..efdc81f7e015c7aa3296894dc6fca6137032bb5a 100644
+--- a/docs/api/en/API_list.md
++++ b/docs/api/en/API_list.md
+@@ -208,6 +208,9 @@
+ | [sgemmc_shrink](operators/lora/sgemmc_shrink.md) | `ascendc`, `torch_native` |
+ | [flatten_patches](operators/multimodal/flatten_patches.md) | `torch_native` |
+ | [flash_decode_bnsd_with_topk_idx](operators/indexer/flash_decode_bnsd_with_topk_idx.md) | `triton`, `torch_native` |
++| [deepgemm_mega_moe](operators/moe/deepgemm_mega_moe.md) | `deep_gemm` |
++| [get_deepgemm_mega_moe_buffer](operators/moe/deepgemm_mega_moe.md) | `deep_gemm` |
++| [transform_weights_for_mega_moe](operators/moe/deepgemm_mega_moe.md) | `deep_gemm` |
+ | [mega_moe](operators/moe/mega_moe.md) | `ascendc` (ARCH22), `cann_ops_transformer` |
+ | [get_symm_buffer_for_mega_moe](operators/moe/get_symm_buffer_for_mega_moe.md) | `cann_ops_transformer` |
+ | [append_local_block_to_topk_idx](operators/indexer/append_local_block_to_topk_idx.md) | `triton`, `torch_native` |
+diff --git a/docs/api/en/operators/moe/deepgemm_mega_moe.md b/docs/api/en/operators/moe/deepgemm_mega_moe.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5e4de340538332746738760e77cfef801f986b92
+--- /dev/null
++++ b/docs/api/en/operators/moe/deepgemm_mega_moe.md
+@@ -0,0 +1,58 @@
++# deepgemm_mega_moe
++
++## Hardware support
++
++| impl | arch22 | arch35 |
++| --- | --- | --- |
++| `auto` | No | `deep_gemm` |
++| `deep_gemm` | No | Yes |
++
++## Function signatures
++
++```python
++from sgl_kernel_npu.operators.moe import (
++    deepgemm_mega_moe,
++    get_deepgemm_mega_moe_buffer,
++    transform_weights_for_mega_moe,
++)
++
++deepgemm_mega_moe(y, l1_weights, l2_weights, sym_buffer, *, impl='auto', **kwargs)
++get_deepgemm_mega_moe_buffer(group, num_experts, num_max_tokens_per_rank, num_topk,
++    hidden, intermediate_hidden, *, num_shared_experts=0, base=None, impl='auto')
++transform_weights_for_mega_moe(l1_weights, l2_weights, *, impl='auto')
++```
++
++`auto` loads the separately installed DeepGEMM-Ascend package on first use.
++
++## Semantics
++
++Use MXFP8 activations, FP4 routed experts and optional FP8 shared experts. Pack weights before allocating the EP workspace. Each expert computes `down(SiLU(gate(x)) * up(x))`. With `shared_routed_post_scale`, Combine rounds the weighted routed sum to BF16, scales it and adds the unscaled shared output. Omitting this option preserves the backend's default quantization order. Even an explicit 1 selects the post-scale path.
++
++## Parameters and returns
++
++E and L count global and local experts. T counts active rows, H and I are the hidden and intermediate widths and K is the number of routes per row. Use one NPU per process.
++
++| Parameter | Type, shape and constraints |
++| --- | --- |
++| `group` | Initialized HCCL process group. Allocate and launch in the same order on all ranks |
++| `num_experts`, `num_max_tokens_per_rank`, `num_topk` | Positive integers E, capacity per rank and K. T must fit the capacity |
++| `hidden`, `intermediate_hidden`, `num_shared_experts` | Positive integers H and I. Shared count defaults to 0. Tested with H=5120, I=2304 and one shared expert |
++| `base` | Optional live buffer on the same group with sufficient storage. Serialize views and refill inputs between uses |
++| `l1_weights`, `l2_weights` | Contiguous gate/up and down `(weight, scale)` pairs before packing. Routed int8 weights store two E2M1 values per byte in `[L,2I,H/2]` and `[L,H,I/2]`. One shared expert uses E4M3 `[2I,H]` and `[H,I]` |
++| Scales | int16 pairs of E8M0 values. One scale per 32 logical input elements, last dimension equal to logical input width divided by 64 |
++| `sym_buffer` | DeepGEMM workspace. Stage E4M3 activations in `x`, paired scales in `x_sf` and the first `[T,K]` int64 IDs and FP32 weights in `topk_idx` and `topk_weights` |
++| `y` | Caller-owned contiguous BF16 or FP32 `[T,H]` output written in place |
++| `impl`, `**kwargs` | Defaults to `auto`. Launch options pass through, including packed `shared_l1_weights` and `shared_l2_weights`, float `shared_routed_post_scale`, bool `low_latency` and integer `num_ai_cores` |
++| Results | Packing returns two transformed pairs, allocation returns a `SymmBuffer` and execution returns `None` |
++
++## deep_gemm
++
++Allocate collectively before graph capture. Agree on launch mode and scale across ranks. Use `low_latency=False` for the general path. Low latency has extra row and expert uniqueness limits. Wait for all calls and graph replays before `buf.destroy()`. Keep DeepGEMM and CANN workspaces and packed weights separate.
++
++## Example
++
++Run the [complete example](../../../../../tests/python/operators/moe/deepgemm_mega_moe_worker.py) from the repository root. It builds deterministic weights and routes, uses `auto`, checks the BF16 output and releases the buffer.
++
++```bash
++torchrun --standalone --nproc-per-node=1 tests/python/operators/moe/deepgemm_mega_moe_worker.py
++```
+diff --git a/docs/api/zh/API_list.md b/docs/api/zh/API_list.md
+index 0c59e5974ad574d8df67537e41884a2d1a52af7d..d3a715420fc8504eb1bae702559c35741c26f4c9 100644
+--- a/docs/api/zh/API_list.md
++++ b/docs/api/zh/API_list.md
+@@ -208,6 +208,9 @@
+ | [sgemmc_shrink](operators/lora/sgemmc_shrink.md) | `ascendc`、`torch_native` |
+ | [flatten_patches](operators/multimodal/flatten_patches.md) | `torch_native` |
+ | [flash_decode_bnsd_with_topk_idx](operators/indexer/flash_decode_bnsd_with_topk_idx.md) | `triton`、`torch_native` |
++| [deepgemm_mega_moe](operators/moe/deepgemm_mega_moe.md) | `deep_gemm` |
++| [get_deepgemm_mega_moe_buffer](operators/moe/deepgemm_mega_moe.md) | `deep_gemm` |
++| [transform_weights_for_mega_moe](operators/moe/deepgemm_mega_moe.md) | `deep_gemm` |
+ | [mega_moe](operators/moe/mega_moe.md) | `ascendc` (ARCH22), `cann_ops_transformer` |
+ | [get_symm_buffer_for_mega_moe](operators/moe/get_symm_buffer_for_mega_moe.md) | `cann_ops_transformer` |
+ | [append_local_block_to_topk_idx](operators/indexer/append_local_block_to_topk_idx.md) | `triton`、`torch_native` |
+diff --git a/docs/api/zh/operators/moe/deepgemm_mega_moe.md b/docs/api/zh/operators/moe/deepgemm_mega_moe.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..f481ee2ee781411ac971b07e0a067f518cc6946f
+--- /dev/null
++++ b/docs/api/zh/operators/moe/deepgemm_mega_moe.md
+@@ -0,0 +1,58 @@
++# deepgemm_mega_moe
++
++## 硬件支持
++
++| impl | arch22 | arch35 |
++| --- | --- | --- |
++| `auto` | 不支持 | `deep_gemm` |
++| `deep_gemm` | 不支持 | 支持 |
++
++## 函数原型
++
++```python
++from sgl_kernel_npu.operators.moe import (
++    deepgemm_mega_moe,
++    get_deepgemm_mega_moe_buffer,
++    transform_weights_for_mega_moe,
++)
++
++deepgemm_mega_moe(y, l1_weights, l2_weights, sym_buffer, *, impl='auto', **kwargs)
++get_deepgemm_mega_moe_buffer(group, num_experts, num_max_tokens_per_rank, num_topk,
++    hidden, intermediate_hidden, *, num_shared_experts=0, base=None, impl='auto')
++transform_weights_for_mega_moe(l1_weights, l2_weights, *, impl='auto')
++```
++
++`auto` 在首次调用时加载单独安装的 DeepGEMM-Ascend。
++
++## 功能说明
++
++适用于 MXFP8 激活、FP4 路由专家和可选 FP8 共享专家。先打包权重，再为 EP 组分配工作区，最后按实际行数执行 Dispatch、SwiGLU 和 Combine。每个专家计算 `down(SiLU(gate(x)) * up(x))`。传入 `shared_routed_post_scale` 时，先在 Combine 中按路由权重求和并舍入到 BF16，再缩放并加上未缩放的共享输出。省略参数时沿用后端默认的量化顺序，显式传 1 也会切换计算路径。
++
++## 参数与返回值
++
++E 是全局专家数，L 是本地专家数，T 是当前行数，H 和 I 分别是隐藏和中间维度，K 是每行的路由数。同一进程内的 Tensor 位于同一 NPU。
++
++| 参数 | 类型、形状和约束 |
++| --- | --- |
++| `group` | 已初始化的 HCCL 进程组。所有 rank 的分配和执行顺序一致 |
++| `num_experts`、`num_max_tokens_per_rank`、`num_topk` | 正整数 E、每 rank 容量上限、K。T 不超过上限 |
++| `hidden`、`intermediate_hidden`、`num_shared_experts` | 正整数 H、I，共享专家数默认 0。实测 H=5120、I=2304、共享专家数 1 |
++| `base` | 默认空。复用同组、容量足够的现有工作区，依次使用各视图并重新填写输入 |
++| `l1_weights`、`l2_weights` | 打包前分别为 gate/up 和 down 的连续 `(权重, scale)` 对。路由权重为 int8 `[L,2I,H/2]` 和 `[L,H,I/2]`，每字节两个 E2M1。单个共享专家为 E4M3 `[2I,H]` 和 `[H,I]` |
++| scale | int16，每项两个 E8M0，沿逻辑输入维度每 32 个值一个比例，最后一维为逻辑宽度除以 64 |
++| `sym_buffer` | DeepGEMM 工作区。填入 `x` 的 E4M3 激活、`x_sf` 的配对比例、`topk_idx` 的 int64 ID、`topk_weights` 的 FP32 权重，后两者有效区域为 `[T,K]` |
++| `y` | 调用方分配的连续 BF16 或 FP32 `[T,H]`，原地写入 |
++| `impl`、`**kwargs` | 默认 `auto`。可选参数原样传给后端，包括已打包的 `shared_l1_weights` 和 `shared_l2_weights`、浮点 `shared_routed_post_scale`、布尔 `low_latency` 和整数 `num_ai_cores` |
++| 返回值 | 权重转换返回两个打包后的参数对，分配返回 `SymmBuffer`，执行返回 `None` |
++
++## deep_gemm
++
++首次分配是集合操作，应在捕图前执行。所有 rank 统一选择模式和缩放参数。`low_latency=False` 选择通用路径。低延迟模式对每 rank 行数和专家去重有额外要求。等待所有调用和图回放完成后再执行 `buf.destroy()`。CANN 工作区和打包后的权重不能在此接口复用。
++
++## 调用示例
++
++从仓库根目录运行[完整示例](../../../../../tests/python/operators/moe/deepgemm_mega_moe_worker.py)。示例构造确定性权重与路由，使用 `auto`，检查 BF16 输出并释放工作区。
++
++```bash
++torchrun --standalone --nproc-per-node=1 tests/python/operators/moe/deepgemm_mega_moe_worker.py
++```
+diff --git a/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/__init__.py b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/__init__.py
+index be4a0e5f5dade6b8794662417ebd60515cfc43e1..d10f2b22f7a1749a7782b11d145585c72dad68fe 100644
+--- a/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/__init__.py
++++ b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/__init__.py
+@@ -1,5 +1,10 @@
+ """Mixture-of-Experts operator interfaces."""
+ 
++from .deepgemm_mega_moe import (
++    deepgemm_mega_moe,
++    get_deepgemm_mega_moe_buffer,
++    transform_weights_for_mega_moe,
++)
+ from .grouped_matmul_swiglu_quant import grouped_matmul_swiglu_quant
+ from .lplb import dispatch_probability, lp_post, lp_prep, solve_ipm
+ from .mega_moe import get_symm_buffer_for_mega_moe, mega_moe
+@@ -13,6 +18,9 @@ __all__ = [
+     "lp_post",
+     "lp_prep",
+     "mega_moe",
++    "deepgemm_mega_moe",
++    "get_deepgemm_mega_moe_buffer",
++    "transform_weights_for_mega_moe",
+     "moe_gating_top_k",
+     "solve_ipm",
+     "zero_experts_compute_identity",
+diff --git a/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/deepgemm_mega_moe.py b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/deepgemm_mega_moe.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e7bde193c76612113a296f1fd52645c79883ee7
+--- /dev/null
++++ b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/deepgemm_mega_moe.py
+@@ -0,0 +1,88 @@
++# SPDX-License-Identifier: Apache-2.0
++"""DeepGEMM MegaMoE with caller-owned weights, workspace and output."""
++
++from functools import cache
++
++from ..utils.generation import Generation
++from ..utils.registry import get_impl_by_name, register_impl, register_operator
++
++_ARCH35 = {Generation.ARCH35}
++_ALLOCATE = "moe.get_deepgemm_mega_moe_buffer"
++_PACK = "moe.transform_weights_for_mega_moe"
++_RUN = "moe.deepgemm_mega_moe"
++
++
++@cache
++def _backend():
++    import deep_gemm
++
++    return deep_gemm
++
++
++@register_impl(_ALLOCATE, "auto", supported_generations=_ARCH35)
++@register_impl(_ALLOCATE, "deep_gemm", supported_generations=_ARCH35)
++def _allocate(*args, **kwargs):
++    return _backend().SymmBuffer(*args, **kwargs)
++
++
++@register_operator(_ALLOCATE)
++def get_deepgemm_mega_moe_buffer(
++    group,
++    num_experts,
++    num_max_tokens_per_rank,
++    num_topk,
++    hidden,
++    intermediate_hidden,
++    *,
++    num_shared_experts=0,
++    base=None,
++    impl="auto",
++):
++    """Allocate a DeepGEMM symmetric buffer collectively before graph capture.
++
++    All ranks in the HCCL group must agree on the integer dimensions and
++    shared expert count. Pass a live base buffer to reuse its storage.
++    """
++    return get_impl_by_name(_ALLOCATE, impl)(
++        group,
++        num_experts,
++        num_max_tokens_per_rank,
++        num_topk,
++        hidden,
++        intermediate_hidden,
++        num_shared_experts=num_shared_experts,
++        base=base,
++    )
++
++
++@register_impl(_PACK, "auto", supported_generations=_ARCH35)
++@register_impl(_PACK, "deep_gemm", supported_generations=_ARCH35)
++def _pack(l1_weights, l2_weights):
++    return _backend().transform_weights_for_mega_moe(l1_weights, l2_weights)
++
++
++@register_operator(_PACK)
++def transform_weights_for_mega_moe(l1_weights, l2_weights, *, impl="auto"):
++    """Pack (weight, scale) pairs for DeepGEMM before buffer allocation.
++
++    Logical projections [2I,H] and [H,I] have a leading local expert axis
++    for packed FP4 routed weights. Shared weights use FP8. Return two pairs.
++    """
++    return get_impl_by_name(_PACK, impl)(l1_weights, l2_weights)
++
++
++@register_impl(_RUN, "auto", supported_generations=_ARCH35)
++@register_impl(_RUN, "deep_gemm", supported_generations=_ARCH35)
++def _run(*args, **kwargs):
++    return _backend().fp8_fp4_mega_moe(*args, **kwargs)
++
++
++@register_operator(_RUN)
++def deepgemm_mega_moe(y, l1_weights, l2_weights, sym_buffer, *, impl="auto", **kwargs):
++    """Dispatch staged routes, execute experts and combine into y [T,H].
++
++    auto uses DeepGEMM on arch35. Pass packed routed pairs and a live
++    DeepGEMM buffer. Forward optional shared weights, low_latency,
++    shared_routed_post_scale and num_ai_cores unchanged. Returns None.
++    """
++    return get_impl_by_name(_RUN, impl)(y, l1_weights, l2_weights, sym_buffer, **kwargs)
+diff --git a/tests/python/operators/moe/deepgemm_mega_moe_worker.py b/tests/python/operators/moe/deepgemm_mega_moe_worker.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..90f71aae51e2c15912cf56cfcb41c87a4b543f38
+--- /dev/null
++++ b/tests/python/operators/moe/deepgemm_mega_moe_worker.py
+@@ -0,0 +1,124 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Run with torchrun on one or eight NPUs. All ranks use the same launch mode."""
++
++import os
++import statistics
++import time
++
++import torch
++import torch.distributed as dist
++import torch_npu  # noqa: F401
++from sgl_kernel_npu.operators import moe
++
++perf_shape = [1, 288]
++
++
++def projection(shape, shared):
++    # Both projections select the first coordinate. Pack E2M1 pairs low nibble first.
++    rows, cols = shape[-2:]
++    batch = shape[:-2]
++    if shared:
++        data = torch.zeros(shape, dtype=torch.uint8, device="npu")
++        data[:, 0] = 0x38  # E4M3 1.0
++        data = data.view(torch.float8_e4m3fn)
++    else:
++        data = torch.zeros((*batch, rows, cols // 2), dtype=torch.int8, device="npu")
++        data[..., 0] = 0x02  # E2M1 (1, 0)
++    # Each int16 contains two E8M0 unit scales, one per 32 values.
++    scales = torch.full(
++        (*batch, rows, cols // 64), 0x7F7F, dtype=torch.int16, device="npu"
++    )
++    return data, scales
++
++
++def generate_data(buf, rows):
++    slots = torch.arange(buf.num_topk)
++    active = 1 + torch.arange(rows) % buf.num_topk
++    # Rotate across ranks and keep a nonzero weight in each inactive slot.
++    local = buf.num_experts // buf.group.size()
++    owners = (torch.arange(rows)[:, None] + slots) % buf.group.size()
++    ids = (owners * local + slots).masked_fill(slots >= active[:, None], -1)
++    buf.x[:rows].view(torch.uint8).fill_(0x38)
++    buf.x_sf[:rows].fill_(0x7F7F)
++    buf.topk_idx[:rows].copy_(ids)
++    weights = (slots + 1) / 32
++    buf.topk_weights[:rows].copy_(weights.repeat(rows, 1))
++    return weights.cumsum(0)[active - 1]
++
++
++def check(buf, routed, shared, rows):
++    routed_weight = generate_data(buf, rows)
++    y = torch.empty((rows, buf.hidden), dtype=torch.bfloat16, device="npu")
++
++    def run(scale):
++        moe.deepgemm_mega_moe(
++            y,
++            *routed,
++            buf,
++            shared_l1_weights=shared[0],
++            shared_l2_weights=shared[1],
++            shared_routed_post_scale=scale,
++            low_latency=False,
++        )
++
++    # Each projection selects coordinate zero. SiLU(1) rounds to FP8 0.75.
++    # Scale the routed sum only. The shared contribution is always 0.75.
++    for scale in (0.0, 1.5):
++        run(scale)
++        expected = (0.75 + 0.75 * routed_weight * scale).bfloat16()
++        torch.testing.assert_close(
++            y.cpu(), expected[:, None].expand_as(y), rtol=0, atol=0
++        )
++
++    if rows in perf_shape:
++        for _ in range(5):
++            run(1.5)
++        torch.npu.synchronize()
++        samples = []
++        for _ in range(21):
++            start = time.perf_counter()
++            run(1.5)
++            torch.npu.synchronize()
++            samples.append((time.perf_counter() - start) * 1e6)
++        if dist.get_rank() == 0:
++            print(
++                f"EP{dist.get_world_size()} rows={rows} rank 0 median {statistics.median(samples):.2f} us"
++            )
++
++
++def main():
++    rank = int(os.environ["LOCAL_RANK"])
++    torch.npu.set_device(rank)
++    dist.init_process_group("hccl")
++    try:
++        group = dist.group.WORLD
++        assert group.size() in (1, 8)
++        h, mid, local = 5120, 2304, 48
++        # Pack before the first collective workspace allocation.
++        routed = moe.transform_weights_for_mega_moe(
++            projection((local, 2 * mid, h), False), projection((local, h, mid), False)
++        )
++        shared = moe.transform_weights_for_mega_moe(
++            projection((2 * mid, h), True), projection((h, mid), True)
++        )
++        group._get_backend(torch.device("npu", rank)).get_hccl_comm_name(
++            rank, init_comm=True
++        )
++        buf = moe.get_deepgemm_mega_moe_buffer(
++            group, local * group.size(), 512, 6, h, mid, num_shared_experts=1
++        )
++        try:
++            for rows in perf_shape:
++                check(buf, routed, shared, rows)
++            dist.barrier()
++            if rank == 0:
++                print("DeepGEMM MegaMoE matched the BF16 reference exactly")
++        finally:
++            torch.npu.synchronize()
++            buf.destroy()
++    finally:
++        dist.destroy_process_group()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/python/operators/moe/test_deepgemm_mega_moe.py b/tests/python/operators/moe/test_deepgemm_mega_moe.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..808499a25eb1a557a69ad3aac2f00853078704e8
+--- /dev/null
++++ b/tests/python/operators/moe/test_deepgemm_mega_moe.py
+@@ -0,0 +1,34 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Isolate the collective and device context in torchrun workers."""
++
++import subprocess
++import sys
++from pathlib import Path
++
++import pytest
++
++
++@pytest.mark.parametrize("world_size", [1, 8])
++def test_deepgemm_mega_moe(world_size):
++    import torch
++    from sgl_kernel_npu.operators.utils.generation import Generation, get_hardware
++
++    if get_hardware().generation != Generation.ARCH35:
++        pytest.skip("DeepGEMM MegaMoE requires arch35")
++    if torch.npu.device_count() < world_size:
++        pytest.skip(f"requires {world_size} visible NPUs")
++    if not hasattr(pytest.importorskip("deep_gemm"), "SymmBuffer"):
++        pytest.skip("DeepGEMM-Ascend MegaMoE is unavailable")
++    worker = Path(__file__).with_name("deepgemm_mega_moe_worker.py")
++    subprocess.run(
++        [
++            sys.executable,
++            "-m",
++            "torch.distributed.run",
++            "--standalone",
++            f"--nproc-per-node={world_size}",
++            str(worker),
++        ],
++        check=True,
++        timeout=600,
++    )
