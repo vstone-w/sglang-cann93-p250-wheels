@@ -1,0 +1,10 @@
+aarch64 2.13.0+cpu 2.13.0.post1 Ascend950DT_9572 28 AI cores
+DeepGEMM 0.1.6+sgl.ee7cdcca806a.torch2.13.0.cann92.nosyrk visible NPUs 8
+<frozen runpy>:128: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+/usr/local/python3.12.16/lib/python3.12/site-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
+  return func(*args, **kwargs)
+EP8 rows=1 rank 0 median 77.64 us
+EP8 rows=288 rank 0 median 238.86 us
+DeepGEMM MegaMoE matched the BF16 reference exactly
+.
+1 passed, 1 deselected in 41.76s

@@ -1,0 +1,26 @@
+EP8 28 AI cores, direct launch names both optional arguments, wrapper uses **kwargs
+/usr/local/python3.12.16/lib/python3.12/site-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
+  return func(*args, **kwargs)
+1 decode combine IDs, weights, slot addresses, BF16 outputs exact
+1 decode topk IDs, weights, slot addresses, BF16 outputs exact
+/work/probe8.py:57: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+  torch.arange(rows, device="npu") % 2 == 1 if mode == "mixed" else None
+/work/probe8.py:57: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+  torch.arange(rows, device="npu") % 2 == 1 if mode == "mixed" else None
+/work/probe8.py:57: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+  torch.arange(rows, device="npu") % 2 == 1 if mode == "mixed" else None
+/work/probe8.py:57: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+  torch.arange(rows, device="npu") % 2 == 1 if mode == "mixed" else None
+/work/probe8.py:57: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+  torch.arange(rows, device="npu") % 2 == 1 if mode == "mixed" else None
+/work/probe8.py:57: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+  torch.arange(rows, device="npu") % 2 == 1 if mode == "mixed" else None
+/work/probe8.py:57: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+  torch.arange(rows, device="npu") % 2 == 1 if mode == "mixed" else None
+/work/probe8.py:57: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+  torch.arange(rows, device="npu") % 2 == 1 if mode == "mixed" else None
+288 mixed combine IDs, weights, slot addresses, BF16 outputs exact
+288 mixed topk IDs, weights, slot addresses, BF16 outputs exact
+17 fixed combine IDs, weights, slot addresses, BF16 outputs exact
+17 fixed topk IDs, weights, slot addresses, BF16 outputs exact
+PASS 6 cases across 8 ranks
