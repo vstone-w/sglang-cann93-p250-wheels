@@ -1,5 +1,6 @@
 PASS: wheel matches this build's native operator manifest and Torch library; NPU tests still required
-ARTIFACT: /work/combined/output/sgl_kernel_npu-2026.11.0.post4-1_refactor_3510_custom_e9c8e2368c-cp312-cp312-linux_aarch64.whl
+ARTIFACT: /tmp/kernel/output/sgl_kernel_npu-2026.11.0.post4-1_refactor_3510_custom_e9c8e2368c-cp312-cp312-linux_aarch64.whl
 Processing ./output/sgl_kernel_npu-2026.11.0.post4-1_refactor_3510_custom_e9c8e2368c-cp312-cp312-linux_aarch64.whl
 Installing collected packages: sgl-kernel-npu
 Successfully installed sgl-kernel-npu-2026.11.0.post4
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.

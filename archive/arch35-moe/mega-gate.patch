@@ -1,18 +1,18 @@
 diff --git a/docs/api/en/API_list.md b/docs/api/en/API_list.md
-index aa46943bb1fed8b3a0f3c412f813f6c3caeb6cc1..f4299a93a5c4d9700017735cf87d721be9ae0618 100644
+index aa46943bb1fed8b3a0f3c412f813f6c3caeb6cc1..9298174e5b8d5b6bb70e688da143fb1005910630 100644
 --- a/docs/api/en/API_list.md
 +++ b/docs/api/en/API_list.md
 @@ -48,6 +48,7 @@
  | [mrope](operators/rope/mrope.md) | `ops-transformer`, `torch_native` |
  | [rotary_mul](operators/rope/rotary_mul.md) | `ops-transformer`, `torch_native` |
  | [top_k_top_p](operators/sampler/top_k_top_p.md) | `ops-nn`, `torch_native` |
-+| [bf16_mega_gate](operators/moe/bf16_mega_gate.md) | `deep_gemm`, `torch_native` |
++| [bf16_mega_gate](operators/moe/bf16_mega_gate.md) | `deep_gemm` (ARCH35), `torch_native` (ARCH35) |
  | [moe_gating_top_k](operators/moe/moe_gating_top_k.md) | `cann_ops_transformers_cann920`, `cann_recipes_infer_cann910`, `torch_native` |
  | [grouped_matmul_swiglu_quant](operators/moe/grouped_matmul_swiglu_quant.md) | `ascendc`, `torch_native` |
  | [inplace_partial_rotary_mul](operators/rope/inplace_partial_rotary_mul.md) | `cann_ops_transformers_cann920`, `cann_recipes_infer_cann910`, `torch_native` |
 diff --git a/docs/api/en/operators/moe/bf16_mega_gate.md b/docs/api/en/operators/moe/bf16_mega_gate.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..5ae14d08060fea79f7dfa605a59c1b3f91110292
+index 0000000000000000000000000000000000000000..019855be41686a59f84acd06d99d5f0fd57a675d
 --- /dev/null
 +++ b/docs/api/en/operators/moe/bf16_mega_gate.md
 @@ -0,0 +1,62 @@
@@ -22,9 +22,9 @@ index 0000000000000000000000000000000000000000..5ae14d08060fea79f7dfa605a59c1b3f
 +
 +| impl | arch22 | arch35 |
 +| --- | --- | --- |
-+| `auto` | No | `deep_gemm` |
-+| `deep_gemm` | No | Yes |
-+| `torch_native` | No | Yes |
++| `auto` | Unsupported | `deep_gemm` |
++| `deep_gemm` | Unsupported | Supported |
++| `torch_native` | Unsupported | Supported |
 +
 +## Function signatures
 +
@@ -49,7 +49,7 @@ index 0000000000000000000000000000000000000000..5ae14d08060fea79f7dfa605a59c1b3f
 +
 +| Parameter | Type, shape and constraints |
 +| --- | --- |
-+| `x`, `weight` | BF16 `[T,H]`, `[E,H]`. H is a positive multiple of 128, E a positive multiple of 4 up to 512 and T ≤ 2²⁰ |
++| `x`, `weight` | BF16 `[T,H]`, `[E,H]`. H is a positive multiple of 128, E a positive multiple of 4 up to 512 and 0 ≤ T ≤ 2²⁰ |
 +| `topk` | Integer K in [1, min(E, 32)] |
 +| `bias`, `routed_scaling_factor` | Optional FP32 `[E]`, default no bias. Finite float scale, default 1 |
 +| `mask` | Optional bool `[T]`, true for valid rows |
@@ -61,7 +61,7 @@ index 0000000000000000000000000000000000000000..5ae14d08060fea79f7dfa605a59c1b3f
 +
 +## deep_gemm
 +
-+Calls `bf16_mega_gate` with shared experts excluded. Ties at the selection boundary are unspecified. Supply valid IDs on fixed rows.
++Calls `bf16_mega_gate` with shared experts excluded. Ties at the selection boundary are unspecified. Supply valid IDs on fixed rows. Keep the logical ID buffer separate from the ID output so both results survive remapping.
 +
 +## torch_native
 +
@@ -79,20 +79,20 @@ index 0000000000000000000000000000000000000000..5ae14d08060fea79f7dfa605a59c1b3f
 +ids, weights = bf16_mega_gate(x, w, 6, impl="auto")
 +```
 diff --git a/docs/api/zh/API_list.md b/docs/api/zh/API_list.md
-index 0c59e5974ad574d8df67537e41884a2d1a52af7d..9dceeb91661087c647b08964dff2990c01c53c89 100644
+index 0c59e5974ad574d8df67537e41884a2d1a52af7d..3a006c08c6f33582eefb561c3cd642e4af653adf 100644
 --- a/docs/api/zh/API_list.md
 +++ b/docs/api/zh/API_list.md
 @@ -48,6 +48,7 @@
  | [mrope](operators/rope/mrope.md) | `ops-transformer`, `torch_native` |
  | [rotary_mul](operators/rope/rotary_mul.md) | `ops-transformer`, `torch_native` |
  | [top_k_top_p](operators/sampler/top_k_top_p.md) | `ops-nn`, `torch_native` |
-+| [bf16_mega_gate](operators/moe/bf16_mega_gate.md) | `deep_gemm`, `torch_native` |
++| [bf16_mega_gate](operators/moe/bf16_mega_gate.md) | `deep_gemm` (ARCH35)、`torch_native` (ARCH35) |
  | [moe_gating_top_k](operators/moe/moe_gating_top_k.md) | `cann_ops_transformers_cann920`, `cann_recipes_infer_cann910`, `torch_native` |
  | [grouped_matmul_swiglu_quant](operators/moe/grouped_matmul_swiglu_quant.md) | `ascendc`, `torch_native` |
  | [inplace_partial_rotary_mul](operators/rope/inplace_partial_rotary_mul.md) | `cann_ops_transformers_cann920`, `cann_recipes_infer_cann910`, `torch_native` |
 diff --git a/docs/api/zh/operators/moe/bf16_mega_gate.md b/docs/api/zh/operators/moe/bf16_mega_gate.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..e0d6f9c24f95f4d019c3493bf490017d05777130
+index 0000000000000000000000000000000000000000..63e2b2053f45f81225698d0f67240b52cf1c9425
 --- /dev/null
 +++ b/docs/api/zh/operators/moe/bf16_mega_gate.md
 @@ -0,0 +1,62 @@
@@ -129,7 +129,7 @@ index 0000000000000000000000000000000000000000..e0d6f9c24f95f4d019c3493bf490017d
 +
 +| 参数 | 类型、形状和约束 |
 +| --- | --- |
-+| `x`、`weight` | BF16 `[T,H]`、`[E,H]`。H 为 128 的正倍数，E 为 4 的正倍数且不超过 512，T ≤ 2²⁰ |
++| `x`、`weight` | BF16 `[T,H]`、`[E,H]`。H 为 128 的正倍数，E 为 4 的正倍数且不超过 512，0 ≤ T ≤ 2²⁰ |
 +| `topk` | 整数 K，1 至 min(E, 32) |
 +| `bias`、`routed_scaling_factor` | 可选 FP32 `[E]`，默认无偏置。有限浮点系数，默认 1 |
 +| `mask` | 可选 bool `[T]`，真表示有效 |
@@ -141,7 +141,7 @@ index 0000000000000000000000000000000000000000..e0d6f9c24f95f4d019c3493bf490017d
 +
 +## deep_gemm
 +
-+使用 `bf16_mega_gate`，共享专家由调用方另行处理。相同分数在选择边界处的顺序未定义。固定路由的 ID 必须有效。
++使用 `bf16_mega_gate`，共享专家由调用方另行处理。相同分数在选择边界处的顺序未定义。固定路由的 ID 必须有效。逻辑 ID 缓冲区与输出 ID 不能重叠，否则映射后无法同时保留两个结果。
 +
 +## torch_native
 +
@@ -236,12 +236,16 @@ index be4a0e5f5dade6b8794662417ebd60515cfc43e1..0a27d06044cb87508928e56e3a93fc0c
      "grouped_matmul_swiglu_quant",
 diff --git a/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/mega_gate.py b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/mega_gate.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..22cca62e1b25c14b04d90fa8a3ecea10cf2e309c
+index 0000000000000000000000000000000000000000..e366b61bc07cc04f9d7e8ea15896c81daa4f1dba
 --- /dev/null
 +++ b/python/sgl_kernel_npu/sgl_kernel_npu/operators/moe/mega_gate.py
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,111 @@
 +# SPDX-License-Identifier: Apache-2.0
 +"""BF16 router projection and Top-K selection for routed experts."""
++
++from functools import cache
++
++import torch
 +
 +from ..utils.generation import Generation
 +from ..utils.registry import get_impl_by_name, register_impl, register_operator
@@ -249,31 +253,32 @@ index 0000000000000000000000000000000000000000..22cca62e1b25c14b04d90fa8a3ecea10
 +_OP = "moe.bf16_mega_gate"
 +_ARCH35 = {Generation.ARCH35}
 +
-+_gate_fn = None
-+_reference_fn = None
++
++@cache
++def _gate():
++    from deep_gemm import bf16_mega_gate
++
++    return bf16_mega_gate
++
++
++@cache
++def _reference():
++    from ...implementation.torch_native.moe.mega_gate import bf16_mega_gate
++
++    return bf16_mega_gate
 +
 +
 +@register_impl(_OP, "auto", supported_generations=_ARCH35)
 +@register_impl(_OP, "deep_gemm", supported_generations=_ARCH35)
 +def _deep_gemm(x, weight, topk, **kwargs):
-+    global _gate_fn
-+    if _gate_fn is None:
-+        from deep_gemm import bf16_mega_gate
-+
-+        _gate_fn = bf16_mega_gate
-+    return _gate_fn(
++    return _gate()(
 +        x, weight, topk, use_shared_as_routed=False, num_shared_experts=0, **kwargs
 +    )
 +
 +
 +@register_impl(_OP, "torch_native", supported_generations=_ARCH35)
 +def _torch_native(*args, **kwargs):
-+    global _reference_fn
-+    if _reference_fn is None:
-+        from ...implementation.torch_native.moe.mega_gate import bf16_mega_gate
-+
-+        _reference_fn = bf16_mega_gate
-+    return _reference_fn(*args, **kwargs)
++    return _reference()(*args, **kwargs)
 +
 +
 +@register_operator(_OP)
@@ -304,7 +309,17 @@ index 0000000000000000000000000000000000000000..22cca62e1b25c14b04d90fa8a3ecea10
 +    integer ep_rank. Return (int64 IDs, FP32 scaled weights) [T,K] in out
 +    when supplied. Masked rows have IDs -1 and zero weights.
 +    """
-+    if not 0 < topk <= min(weight.size(0), 32):
++    if x.dtype != torch.bfloat16 or weight.dtype != torch.bfloat16:
++        raise TypeError("x and weight must be BF16")
++    if x.ndim != 2 or weight.ndim != 2 or x.size(1) != weight.size(1):
++        raise ValueError("expected x [T,H] and weight [E,H]")
++    rows, hidden = x.shape
++    experts = weight.size(0)
++    if rows > 2**20 or not hidden or hidden % 128:
++        raise ValueError("T must be <= 2**20 and H a positive multiple of 128")
++    if not 0 < experts <= 512 or experts % 4:
++        raise ValueError("E must be a multiple of 4 in [4, 512]")
++    if not 0 < topk <= min(experts, 32):
 +        raise ValueError("topk must be in [1, min(num_experts, 32)]")
 +    if (image_bias is None) != (image_token_mask is None):
 +        raise ValueError("image_bias and image_token_mask must be supplied together")
@@ -312,6 +327,14 @@ index 0000000000000000000000000000000000000000..22cca62e1b25c14b04d90fa8a3ecea10
 +        raise ValueError("to_physical_map and logical_count must be supplied together")
 +    if fix_routing_mask is not None and unmapped_topk_idx is None:
 +        raise ValueError("fixed routing requires unmapped_topk_idx")
++    if out is not None and unmapped_topk_idx is not None and rows:
++        # Logical IDs and remapped IDs must survive the same call.
++        logical = unmapped_topk_idx
++        ids = out[0]
++        start = logical.data_ptr()
++        end = start + ((rows - 1) * logical.stride(0) + topk) * logical.element_size()
++        if ids.data_ptr() < end and start < ids.data_ptr() + ids.nbytes:
++            raise ValueError("out IDs must not overlap unmapped_topk_idx")
 +    return get_impl_by_name(_OP, impl)(
 +        x,
 +        weight,
@@ -330,10 +353,10 @@ index 0000000000000000000000000000000000000000..22cca62e1b25c14b04d90fa8a3ecea10
 +    )
 diff --git a/tests/python/operators/moe/test_bf16_mega_gate.py b/tests/python/operators/moe/test_bf16_mega_gate.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..b0ed9c335cd0d9b2b6b843663bf614249a1ad8bd
+index 0000000000000000000000000000000000000000..f63c29f6e3e5e741a1c812571e0e8af542e77939
 --- /dev/null
 +++ b/tests/python/operators/moe/test_bf16_mega_gate.py
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,92 @@
 +# SPDX-License-Identifier: Apache-2.0
 +"""DeepSeek V4.1 Flash routing on arch35."""
 +
@@ -364,7 +387,15 @@ index 0000000000000000000000000000000000000000..b0ed9c335cd0d9b2b6b843663bf61424
 +    return (x, weight, k), bias
 +
 +
-+@pytest.mark.parametrize("shape", [*perf_shape, (7, 5120, 384, 6)])
++@pytest.mark.parametrize(
++    "shape",
++    [
++        pytest.param(perf_shape[0], id="decode-no-bias"),
++        pytest.param(perf_shape[1], id="prefill-bias"),
++        pytest.param((7, 5120, 384, 6), id="mixed-fixed-image-padding"),
++        pytest.param((2, 5120, 384, 32), id="topk-32"),
++    ],
++)
 +def test_bf16_mega_gate(shape):
 +    if get_hardware().generation != Generation.ARCH35:
 +        pytest.skip("MegaGate requires arch35")
@@ -401,7 +432,20 @@ index 0000000000000000000000000000000000000000..b0ed9c335cd0d9b2b6b843663bf61424
 +    check_performance(executor, enable_perf=shape in perf_shape)
 +
 +
++@pytest.mark.extra_checks
 +def test_unpaired_image_bias():
 +    args, bias = generate_data(perf_shape[0])
 +    with pytest.raises(ValueError, match="image_token_mask"):
 +        bf16_mega_gate(*args, image_bias=bias)
++
++
++@pytest.mark.extra_checks
++def test_overlapping_logical_and_output_ids():
++    args, _ = generate_data(perf_shape[0])
++    ids = torch.empty(7, dtype=torch.int64)
++    with pytest.raises(ValueError, match="overlap"):
++        bf16_mega_gate(
++            *args,
++            unmapped_topk_idx=ids[:6].view(1, 6),
++            out=(ids[1:].view(1, 6), torch.empty(1, 6)),
++        )

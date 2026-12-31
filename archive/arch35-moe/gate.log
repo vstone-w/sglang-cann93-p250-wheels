@@ -1,17 +1,16 @@
-torch 2.13.0+cpu torch-npu 2.13.0.post1 AI cores 32 DeepGEMM 0.1.6+sgl.ee7cdcca806a.torch2.13.0.cann92.nosyrk
-....
-4 passed, 1 warning in 28.50s
-Profiling output: /work/prof/prof_bf16_mega_gate/000001-1x5120x384x6-auto-c8d9119d
-[2026-12-31 02:23:50] [INFO] [432] profiler.py: Start parsing profiling data in sync mode at: /work/prof/prof_bf16_mega_gate/000001-1x5120x384x6-auto-c8d9119d/localhost.localdomain_308_20261231022349612_ascend_pt
-|/-[2026-12-31 02:23:52] [WARNING] [432] profiler.py: Failed to get acl to npu flow events. For details, please check the logs at: /work/prof/prof_bf16_mega_gate/000001-1x5120x384x6-auto-c8d9119d/localhost.localdomain_308_20261231022349612_ascend_pt/logs
-[2026-12-31 02:23:53] [INFO] [442] profiler.py: CANN profiling data parsed in a total time of 0:00:02.586046
-\[2026-12-31 02:23:54] [INFO] [432] profiler.py: All profiling data parsed in a total time of 0:00:03.735727
-tests/python/operators/moe/test_bf16_mega_gate.py::test_bf16_mega_gate[auto-vs-torch_native-shape0] [auto vs torch_native]: 5.060 us, accuracy_checked=True
-.Profiling output: /work/prof/prof_bf16_mega_gate/000002-128x5120x384x6-auto-f69f4488
-[2026-12-31 02:23:55] [INFO] [705] profiler.py: Start parsing profiling data in sync mode at: /work/prof/prof_bf16_mega_gate/000002-128x5120x384x6-auto-f69f4488/localhost.localdomain_308_20261231022354859_ascend_pt
-|/-[2026-12-31 02:23:57] [WARNING] [705] profiler.py: Failed to get acl to npu flow events. For details, please check the logs at: /work/prof/prof_bf16_mega_gate/000002-128x5120x384x6-auto-f69f4488/localhost.localdomain_308_20261231022354859_ascend_pt/logs
-[2026-12-31 02:23:58] [INFO] [715] profiler.py: CANN profiling data parsed in a total time of 0:00:02.582351
-\[2026-12-31 02:23:59] [INFO] [705] profiler.py: All profiling data parsed in a total time of 0:00:03.754411
-tests/python/operators/moe/test_bf16_mega_gate.py::test_bf16_mega_gate[auto-vs-torch_native-shape1] [auto vs torch_native]: 7.302 us, accuracy_checked=True
+Profiling output: /work/prof/prof_bf16_mega_gate/000001-1x5120x384x6-auto-fea11d02
+[2026-12-31 13:38:40] [INFO] [931] profiler.py: Start parsing profiling data in sync mode at: /work/prof/prof_bf16_mega_gate/000001-1x5120x384x6-auto-fea11d02/localhost.localdomain_19_20261231133836787_ascend_pt
+|/[2026-12-31 13:38:42] [WARNING] [931] profiler.py: Failed to get acl to npu flow events. For details, please check the logs at: /work/prof/prof_bf16_mega_gate/000001-1x5120x384x6-auto-fea11d02/localhost.localdomain_19_20261231133836787_ascend_pt/logs
+-[2026-12-31 13:38:43] [INFO] [941] profiler.py: CANN profiling data parsed in a total time of 0:00:02.570874
+\[2026-12-31 13:38:43] [INFO] [931] profiler.py: All profiling data parsed in a total time of 0:00:03.546256
+tests/python/operators/moe/test_bf16_mega_gate.py::test_bf16_mega_gate[auto-vs-torch_native-decode-no-bias] [auto vs torch_native]: 5.048 us, accuracy_checked=True
+.Profiling output: /work/prof/prof_bf16_mega_gate/000002-128x5120x384x6-auto-beb6f98b
+[2026-12-31 13:38:55] [INFO] [1951] profiler.py: Start parsing profiling data in sync mode at: /work/prof/prof_bf16_mega_gate/000002-128x5120x384x6-auto-beb6f98b/localhost.localdomain_19_20261231133851675_ascend_pt
+|/[2026-12-31 13:38:57] [WARNING] [1951] profiler.py: Failed to get acl to npu flow events. For details, please check the logs at: /work/prof/prof_bf16_mega_gate/000002-128x5120x384x6-auto-beb6f98b/localhost.localdomain_19_20261231133851675_ascend_pt/logs
+-[2026-12-31 13:38:57] [INFO] [1961] profiler.py: CANN profiling data parsed in a total time of 0:00:02.551885
+\[2026-12-31 13:38:58] [INFO] [1951] profiler.py: All profiling data parsed in a total time of 0:00:03.537850
+tests/python/operators/moe/test_bf16_mega_gate.py::test_bf16_mega_gate[auto-vs-torch_native-prefill-bias] [auto vs torch_native]: 8.576 us, accuracy_checked=True
 ...
-4 passed, 3 warnings in 19.04s
+4 passed, 2 deselected, 4 warnings in 50.58s
+..
+2 passed, 4 deselected, 1 warning in 4.63s

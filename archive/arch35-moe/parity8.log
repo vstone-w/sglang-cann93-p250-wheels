@@ -1,3 +1,43 @@
+/work/built/sgl_kernel_npu/__init__.py:64: UserWarning: sgl_kernel_npu detected Python dependency mismatch (CANN 9.3.0, arch 3510).
+Affected operators may fail to load or raise runtime errors:
+  - cannbot-dsl: not installed, expected ==0.8.5
+      Required by arch35 *_dsl operators (attention/indexer DSL backends). Install a compatible version, e.g. pip install 'cannbot-dsl==0.8.5'.
+  check_python_dependencies(_manifest)
+/work/built/sgl_kernel_npu/__init__.py:64: UserWarning: sgl_kernel_npu detected Python dependency mismatch (CANN 9.3.0, arch 3510).
+Affected operators may fail to load or raise runtime errors:
+  - cannbot-dsl: not installed, expected ==0.8.5
+      Required by arch35 *_dsl operators (attention/indexer DSL backends). Install a compatible version, e.g. pip install 'cannbot-dsl==0.8.5'.
+  check_python_dependencies(_manifest)
+/work/built/sgl_kernel_npu/__init__.py:64: UserWarning: sgl_kernel_npu detected Python dependency mismatch (CANN 9.3.0, arch 3510).
+Affected operators may fail to load or raise runtime errors:
+  - cannbot-dsl: not installed, expected ==0.8.5
+      Required by arch35 *_dsl operators (attention/indexer DSL backends). Install a compatible version, e.g. pip install 'cannbot-dsl==0.8.5'.
+  check_python_dependencies(_manifest)
+/work/built/sgl_kernel_npu/__init__.py:64: UserWarning: sgl_kernel_npu detected Python dependency mismatch (CANN 9.3.0, arch 3510).
+Affected operators may fail to load or raise runtime errors:
+  - cannbot-dsl: not installed, expected ==0.8.5
+      Required by arch35 *_dsl operators (attention/indexer DSL backends). Install a compatible version, e.g. pip install 'cannbot-dsl==0.8.5'.
+  check_python_dependencies(_manifest)
+/work/built/sgl_kernel_npu/__init__.py:64: UserWarning: sgl_kernel_npu detected Python dependency mismatch (CANN 9.3.0, arch 3510).
+Affected operators may fail to load or raise runtime errors:
+  - cannbot-dsl: not installed, expected ==0.8.5
+      Required by arch35 *_dsl operators (attention/indexer DSL backends). Install a compatible version, e.g. pip install 'cannbot-dsl==0.8.5'.
+  check_python_dependencies(_manifest)
+/work/built/sgl_kernel_npu/__init__.py:64: UserWarning: sgl_kernel_npu detected Python dependency mismatch (CANN 9.3.0, arch 3510).
+Affected operators may fail to load or raise runtime errors:
+  - cannbot-dsl: not installed, expected ==0.8.5
+      Required by arch35 *_dsl operators (attention/indexer DSL backends). Install a compatible version, e.g. pip install 'cannbot-dsl==0.8.5'.
+  check_python_dependencies(_manifest)
+/work/built/sgl_kernel_npu/__init__.py:64: UserWarning: sgl_kernel_npu detected Python dependency mismatch (CANN 9.3.0, arch 3510).
+Affected operators may fail to load or raise runtime errors:
+  - cannbot-dsl: not installed, expected ==0.8.5
+      Required by arch35 *_dsl operators (attention/indexer DSL backends). Install a compatible version, e.g. pip install 'cannbot-dsl==0.8.5'.
+  check_python_dependencies(_manifest)
+/work/built/sgl_kernel_npu/__init__.py:64: UserWarning: sgl_kernel_npu detected Python dependency mismatch (CANN 9.3.0, arch 3510).
+Affected operators may fail to load or raise runtime errors:
+  - cannbot-dsl: not installed, expected ==0.8.5
+      Required by arch35 *_dsl operators (attention/indexer DSL backends). Install a compatible version, e.g. pip install 'cannbot-dsl==0.8.5'.
+  check_python_dependencies(_manifest)
 EP8 28 AI cores, direct launch names both optional arguments, wrapper uses **kwargs
 /usr/local/python3.12.16/lib/python3.12/site-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
   return func(*args, **kwargs)
